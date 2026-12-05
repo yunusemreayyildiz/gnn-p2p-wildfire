@@ -64,6 +64,8 @@ Requires Python 3.13 (CI version; other recent 3.x versions are likely fine).
 
 ```bash
 pip install -r requirements.txt
+# data pipeline (downloads, processing scripts, their tests): also installs requirements.txt
+pip install -r requirements-data.txt
 
 # regenerate PyArrow schemas and Pydantic models after editing schemas/schemas.yaml
 python scripts/gen_schemas.py
