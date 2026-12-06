@@ -86,6 +86,9 @@ python scripts/gen_schemas.py
 python scripts/make_mock_dataset.py data_mock
 python scripts/validate_dataset.py data_mock
 
+# fire-model output only (nodes/ + fire_trace.parquet), before the network model has run
+python scripts/validate_dataset.py data_fire_v0 --fire-only
+
 # run the tests
 python -m pytest tests -q
 ```
@@ -139,7 +142,7 @@ Conventions: all times are in seconds from fire ignition; the train/val/test spl
 
 ### Validation
 
-`scripts/validate_dataset.py` checks schema conformance, primary-key uniqueness, referential integrity across tables, split leakage, physical consistency (battery, liveness, packet counters), label consistency, and fire-vs-random failure-count matching. It exits with code 1 on errors (`--strict` also fails on warnings). **Simulator output should pass the validator before it is used for training.**
+`scripts/validate_dataset.py` checks schema conformance, primary-key uniqueness, referential integrity across tables, split leakage, physical consistency (battery, liveness, packet counters), label consistency, and fire-vs-random failure-count matching. It exits with code 1 on errors (`--strict` also fails on warnings). `--fire-only` validates the fire-model output on its own: it requires only `nodes/` and `fire_trace.parquet`, checks the manifest if present, requires every (fire, deployment, failure model) group in `fire_trace` to cover all nodes of its deployment, and skips telemetry and labels. **Simulator output should pass the validator before it is used for training.**
 
 ## Contributing
 
