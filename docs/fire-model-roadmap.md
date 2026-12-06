@@ -1,0 +1,143 @@
+# Fire model roadmap: first real `fire_trace`
+
+- Owner: fire model and environment data
+- Horizon: about 4 weeks
+- Status: draft (2026-12-05)
+- Data sources: see [`data-sources.md`](data-sources.md)
+
+## Goal
+
+Run an **uncalibrated** Rothermel + elliptical cellular automaton end to end on the Marmaris 2021 area,
+produce a real `fire_trace` and `nodes`, and get a dataset that passes `scripts/validate_dataset.py`
+with zero errors. The rest of the team can then work on real fire-driven failures instead of mock data.
+
+**Validator constraint.** `validate_dataset.py` requires `scenario_manifest`, `nodes/`, `fire_trace` **and** one
+`network_telemetry` file per scenario, and checks that `random` failure counts match the `fire` runs
+(`check_failure_count_fairness`). The fire model alone cannot satisfy this; see phase 4.
+
+## Phase 0: decisions and skeleton (1–2 days)
+
+- Grid: 30 m (DEM native); resolution is a config parameter (60 m fallback).
+- CRS `EPSG:32635`; time in seconds from ignition (`t = 0`), as in `schemas/schemas.yaml`.
+- Defaults for open decisions, all configurable, never hard-coded:
+  - `t_fail_s = t_arrival_s`
+  - random-failure matching: same failure count, times sampled from the fire run
+- Layout:
+
+  ```
+  fire_model/
+    rothermel.py      # single-cell rate of spread (ROS), pure numpy
+    fuel_models.py    # Scott & Burgan 40 parameter table
+    spread.py         # elliptical spread + arrival-time grid
+    inputs.py         # DEM, fuel, wind rasters onto one common grid
+    export.py         # arrival-time raster -> fire_trace / nodes
+    config.yaml
+  scripts/run_fire_model.py
+  tests/test_fire_model_*.py
+  ```
+
+- Branch `feat/fire-model-core`; one small PR per phase. `main` stays green.
+
+## Phase 1: core model on a synthetic world (week 1)
+
+**Rothermel (single cell)**
+
+- Add the Scott & Burgan parameter table (RMRS-GTR-153). Start with 2–3 models (e.g. GR2, SH5, TL3).
+- `ros(fuel, moisture, wind_midflame, slope)` returns head-fire ROS, direction of maximum spread and Byram intensity.
+- Test against BehavePlus values or a reference implementation (e.g. pyretechnics, **[check]**) for a few input
+  combinations, tolerance 5 %. Use the reference only in tests, not as a model dependency.
+
+**Elliptical spread and arrival time**
+
+- Length-to-breadth ratio from midflame wind (Anderson 1983); ROS at any angle from the ellipse geometry.
+- Proposed implementation: travel time between cells on a **16-neighbour stencil**, arrival-time raster by
+  Dijkstra (minimum travel time, as in FlamMap MTT). Fast, gives `t_arrival_s` directly, still a grid
+  (cellular) model. An 8-neighbour stencil produces octagonal fire shapes.
+
+**Tests (the most valuable part of this phase)**
+
+| Case | Expected |
+|---|---|
+| Flat, no wind | Circle |
+| Flat, constant wind | Ellipse with the expected length-to-breadth ratio (within 10 %) |
+| Slope | Faster upslope than downslope |
+| Non-burnable cell | Fire does not cross it |
+| Any case | Arrival time increases monotonically from ignition |
+
+**Done when:** `pytest` is green and a synthetic run produces an arrival-time raster and a quick-look plot.
+
+## Phase 2: Marmaris inputs (week 2)
+
+- **Terrain:** Copernicus DEM reprojected to `EPSG:32635` at 30 m; slope and aspect.
+- **Fuel:** CORINE 2018 → Scott & Burgan via a lookup table kept in the repo (`fire_model/fuel_lookup.csv`).
+  Forest → TL/TU, maquis → SH, agriculture → GR; urban and water non-burnable.
+- **Wind:** constant speed and direction from ERA5-Land at ignition time (hourly wind comes in phase 5).
+- **Moisture:** fixed values from a Scott & Burgan dry scenario (e.g. D1L1).
+- **Ignition point:** first VIIRS detection or a hand-picked point; stored in `config.yaml`.
+
+**Done when:** a Marmaris arrival-time GeoTIFF exists and looks plausible against the dNBR layer in QGIS.
+
+## Phase 3: `fire_trace` and `nodes` export (week 3, first half)
+
+- **`nodes`:** simple seeded deployment generator (grid or random), at least one sink; `elevation_m` and
+  `fuel_model` sampled from the rasters. Agree the format and who owns deployment generation with the network owner.
+- **`fire_trace`, `failure_model = fire`:**
+  - `t_arrival_s` = arrival time at the node's cell; `null` if never reached
+  - `flame_length_m` from Byram: L = 0.0775 · I^0.46 (I in kW/m, L in m)
+  - `t_fail_s = t_arrival_s` (configurable); `fail_mode` = `fire` or `none`
+- **`fire_trace`, `failure_model = random`:** same failure count, times sampled from the fire run;
+  `t_arrival_s` and `flame_length_m` null. Keep the matching function swappable (open decision).
+- **Done when:** rows validate against the Pydantic models in `generated/models.py`.
+
+## Phase 4: pass the validator (week 3, second half)
+
+Pick one option with the team:
+
+- **A (preferred):** a separate PR adding a `--fire-only` mode to `validate_dataset.py` that runs the manifest,
+  nodes and fire_trace checks and skips telemetry. Reviewed by the whole team, since the validator is shared.
+- **B:** ship the real `fire_trace` and `nodes` with telemetry stubs adapted from `make_mock_dataset.py`,
+  to be replaced by the network model output.
+
+Also:
+
+- `python scripts/run_fire_model.py fire_model/config.yaml <out_dir>` writes manifest, nodes and fire_trace in one command.
+- CI job: generate a tiny synthetic scenario, then validate it.
+
+**Done when:** the validator reports 0 errors and `data_fire_v0/` is handed to the network owner.
+
+## Phase 5: first measurement, no calibration (week 4)
+
+- Final burned area: IoU against dNBR.
+- VIIRS overpasses: burned/unburned agreement and interval-censored arrival-time error (`data-sources.md`, 2.1).
+- Modelled ROS against the Milas 2021 range (0.1–23.5 m/min).
+- Add hourly wind and report its effect separately.
+
+**Done when:** a one-page "v0 validation" note exists. A poor score is acceptable; it is the calibration baseline.
+
+## Out of scope for v0
+
+Crown fire, suppression, hourly moisture, OGM fuel data, NDMI live fuel moisture, calibration.
+
+## Risks
+
+- **Rothermel units.** The original equations use ft, lb and Btu. Compute in one unit system internally and
+  convert only at input and output. This is the most common bug source.
+- **Midflame wind.** 10 m wind needs a wind adjustment factor (e.g. 0.4); keep it in `config.yaml`.
+- **Ignition point and `t = 0`.** Record both with their uncertainty in `data/raw/.../SOURCE.md`; every
+  validation time depends on them.
+
+## Checklist
+
+| # | Task | Phase | Status |
+|---|---|---|---|
+| 1 | Skeleton, config, branch | 0 | todo |
+| 2 | Scott & Burgan table + Rothermel ROS + reference tests | 1 | todo |
+| 3 | Elliptical spread + 16-neighbour Dijkstra + shape tests | 1 | todo |
+| 4 | DEM, CORINE lookup, ERA5-Land wind, fixed moisture on one grid | 2 | todo |
+| 5 | Marmaris arrival-time GeoTIFF | 2 | todo |
+| 6 | Deployment generator + `nodes` export | 3 | todo |
+| 7 | `fire_trace` export (fire + matched random) | 3 | todo |
+| 8 | Validator option A or B agreed and implemented | 4 | todo |
+| 9 | `run_fire_model.py` + CI job | 4 | todo |
+| 10 | Hand over `data_fire_v0/` | 4 | todo |
+| 11 | v0 validation note (IoU, arrival error, ROS check) | 5 | todo |
