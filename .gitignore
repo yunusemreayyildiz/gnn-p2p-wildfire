@@ -7,3 +7,6 @@ data/*
 # Python bytecode cache
 __pycache__/
 *.pyc
+
+# editor settings (machine-specific paths)
+.vscode/

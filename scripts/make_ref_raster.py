@@ -1,7 +1,7 @@
 # make_ref_raster.py
 # Referans yanık poligonunu config.yaml ızgarasında 30 m yanık oranı rasterına çevirir.
 # Girdi: config.yaml -> reference.path (varsayılan: kendi Sentinel-2 dNBR poligonumuz)
-# Çıktı: ref_burn_fraction_30m.tif
+# Çıktı: data/processed/burned_area/ref_burn_fraction_30m.tif
 from pathlib import Path
 
 import numpy as np
@@ -12,6 +12,7 @@ from rasterio.features import rasterize
 from rasterio.transform import from_origin
 
 ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "data" / "processed" / "burned_area" / "ref_burn_fraction_30m.tif"
 cfg = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))
 grid, refcfg = cfg["grid"], cfg["reference"]
 
@@ -37,7 +38,8 @@ mask = rasterize(shapes, out_shape=(nrow * SUB, ncol * SUB),
 frac = mask.reshape(nrow, SUB, ncol, SUB).mean(axis=(1, 3)).astype("float32")
 
 transform = from_origin(x0, y1, CELL, CELL)
-with rasterio.open(ROOT / "ref_burn_fraction_30m.tif", "w", driver="GTiff",
+OUT.parent.mkdir(parents=True, exist_ok=True)
+with rasterio.open(OUT, "w", driver="GTiff",
                    height=nrow, width=ncol, count=1, dtype="float32",
                    crs=CRS, transform=transform, nodata=-1) as dst:
     dst.write(frac, 1)
