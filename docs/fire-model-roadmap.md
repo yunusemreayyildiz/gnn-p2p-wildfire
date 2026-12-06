@@ -85,6 +85,17 @@ with zero errors. The rest of the team can then work on real fire-driven failure
 
 **Done when:** a Marmaris arrival-time GeoTIFF exists and looks plausible against the dNBR layer in QGIS.
 
+**As built (`fire_model/inputs.py`, `scripts/run_fire_model.py`, settings in `config.yaml` `fire_model`):**
+fuel comes from ESA WorldCover (`fire_model/fuel_lookup_worldcover.csv`: tree cover TU5, shrubland SH5,
+grassland/cropland GR2), not CORINE, which needs a CLMS login. WorldCover cannot separate pine from maquis.
+Wind: ERA5-Land at the ignition point at t0, 4.8 m/s from 309°, WAF 0.4. Moisture D1L1. Runtime about 5 s.
+
+First look (2026-12-06), before any calibration: the fire runs south-east as observed, but far too slowly:
+600 ha after 12 h against about 6,600 ha seen by VIIRS after 13 h, and the modelled area reaches the
+reference area (10,857 ha) only after 63 h. Shape IoU at that moment: 0.54; the western lobes of the
+reference are not reached. Likely causes, for phase 5: constant 10 UTC wind (it strengthened during the day;
+gusts 8 m/s), WAF 0.4, TU5 for all tree cover, no crown fire and no spotting.
+
 ## Phase 3: `fire_trace` and `nodes` export (week 3, first half)
 
 - **`nodes`:** simple seeded deployment generator (grid or random), at least one sink; `elevation_m` and
@@ -141,8 +152,8 @@ Crown fire, suppression, hourly moisture, OGM fuel data, NDMI live fuel moisture
 | 1 | Skeleton, config, branch | 0 | in progress: `config.yaml` (30 m grid, `EPSG:32635`, reference, ignition) and `fire_model/` exist; no model modules yet |
 | 2 | Scott & Burgan table + Rothermel ROS + reference tests | 1 | done: `fuel_models.yaml` (8 models, SI) + `rothermel.py` (vectorised, SI); ROS, flame length and direction within 0.01 % of pyrothermel, intensity within 0.1 % (`tests/test_rothermel.py`) |
 | 3 | Elliptical spread + 16-neighbour Dijkstra + shape tests | 1 | done: `spread.py` (48-neighbour default, see phase 1 note) + `tests/test_spread.py` (circle, ellipse, slope, barriers, causality, bias bounds, Behave direction-of-interest); quick-look plot: `scripts/run_synthetic_spread.py` |
-| 4 | DEM, CORINE lookup, ERA5-Land wind, fixed moisture on one grid | 2 | in progress: DEM, WorldCover and ERA5-Land downloaded (`fetch_data.py`), ERA5-Land processed (`make_era5land_weather.py`); CORINE not downloaded yet (CLMS login); slope/aspect, fuel lookup and common grid todo |
-| 5 | Marmaris arrival-time GeoTIFF | 2 | todo |
+| 4 | DEM, CORINE lookup, ERA5-Land wind, fixed moisture on one grid | 2 | done with WorldCover instead of CORINE (CLMS login): `fire_model/inputs.py` (grid, slope/aspect, fuel lookup, wind at t0) + `tests/test_inputs.py` |
+| 5 | Marmaris arrival-time GeoTIFF | 2 | done: `scripts/run_fire_model.py` -> `data/processed/fire_model/arrival_30m.tif` + quick-look; v0 far too slow (see phase 2 note) |
 | 6 | Deployment generator + `nodes` export | 3 | mock only: `make_mock_fire_trace.py` generates synthetic nodes |
 | 7 | `fire_trace` export (fire + matched random) | 3 | mock only: `make_mock_fire_trace.py` (analytic ellipse) fixes the output contract and random matching |
 | 8 | Validator option A or B agreed and implemented | 4 | todo |

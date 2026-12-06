@@ -28,4 +28,13 @@ ignition:
     lat: 36.82958
     status: provisional          # confirm with OGM / press reports
     uncertainty_m: 1000          # ~2.5 VIIRS pixels; covers the centroid alternative
-  
+fire_model:
+  # Phase 2 v0 run (scripts/run_fire_model.py): uncalibrated, constant weather. See docs/fire-model-roadmap.md.
+  dem: [data/raw/dem/Copernicus_DSM_COG_10_N36_00_E028_00_DEM.tif, data/raw/dem/Copernicus_DSM_COG_10_N37_00_E028_00_DEM.tif]
+  land_cover: data/raw/worldcover/worldcover_2020_v100_N36E027_aoi.tif
+  fuel_lookup: fire_model/fuel_lookup_worldcover.csv   # provisional until CORINE / OGM stand maps
+  moisture_scenario: [1, 1]      # Scott & Burgan D1L1; ERA5-Land at t0: 33 °C, RH 31 % (very dry dead fuel)
+  wind_source: data/processed/era5land/ignition_point.csv   # 10 m wind at the ignition point, value at t0
+  wind_adjustment_factor: 0.4    # 10 m -> midflame; provisional, open question (literature report, "Birim kuralları")
+  stencil_radius: 4              # 48 neighbours (fire_model/spread.py)
+  output: data/processed/fire_model

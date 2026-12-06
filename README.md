@@ -49,6 +49,7 @@ config.yaml                       Fire-model grid (30 m, EPSG:32635), reference 
 fire_model/fuel_models.yaml       Scott & Burgan fuel models in SI units (8 models for Mugla)
 fire_model/rothermel.py           Rothermel surface spread (vectorised, SI), checked against pyrothermel
 fire_model/spread.py              Elliptical spread + minimum-travel-time arrival grid (Dijkstra)
+fire_model/inputs.py              Grid, DEM slope/aspect, land cover -> fuel lookup, wind at ignition
 scripts/gen_schemas.py            YAML -> PyArrow + Pydantic generator (--check for CI)
 scripts/validate_dataset.py       Dataset validator (schema, keys, leakage, consistency)
 scripts/make_mock_dataset.py      Tiny mock dataset for end-to-end tests
@@ -61,7 +62,7 @@ tests/                            Schema, validator, data-pipeline and fuel-mode
 .github/workflows/ci.yml          CI: generated files up to date + tests
 
 # planned
-fire_model/inputs.py, export.py   Marmaris inputs on one grid, fire_trace / nodes export
+fire_model/export.py              fire_trace / nodes export
 network_model/                    OMNeT++ / SimPy network model
 ml/                               Baselines and GNN experiments
 docs/adr/                         Architecture decision records
@@ -105,6 +106,7 @@ python scripts/make_viirs_arrival.py        # interval-censored arrival times fr
 python scripts/make_seviri_frp.py           # 15 min FRP time series (ignition time)
 python scripts/make_era5land_weather.py     # hourly weather on the ERA5-Land grid
 python scripts/run_synthetic_spread.py     # fire model check: arrival-time quick-look on synthetic worlds
+python scripts/run_fire_model.py           # Marmaris v0 run: inputs on the grid -> arrival-time GeoTIFF
 ```
 
 ## Data
