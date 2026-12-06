@@ -177,6 +177,19 @@ Also:
 - Result in one line: about 3–4 times too slow in the first 15 h, and no end to the spread.
   Hourly wind halves the arrival bias (+21 h → +12 h).
 
+## Phase 6: calibration (started 2026-12-06)
+
+- First pass done: `scripts/calibrate_fire_model.py`. Results are in the calibration section of
+  [`fire-model-v0-validation.md`](fire-model-v0-validation.md).
+  - Tree cover as SH5 with hourly wind matches the first-night timing: window MAE 2.6 h, against 18–22 h for v0.
+  - Nothing slows the fire after day 1: by 24 h it covers 2.2 times the reference area.
+- Open decisions:
+  1. Adopt tree cover as SH5 in `fuel_lookup_worldcover.csv` (and in the hand-over dataset)?
+  2. End rule for the hand-over: a time cut, spread limited to the reference burned area plus a buffer
+     (reconstruction mode; final-area IoU is then no longer a validation), or a physical slow-down
+     (hourly fuel moisture, suppression).
+- Hold-out: Milas 2021, before any claim of predictive skill.
+
 ## Out of scope for v0
 
 Crown fire, suppression, hourly moisture, OGM fuel data, NDMI live fuel moisture, calibration.

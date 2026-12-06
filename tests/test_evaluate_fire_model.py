@@ -51,3 +51,18 @@ def test_evaluate_perfect_model():
     assert (ov["iou"] == 1).all()
     assert res["arrival_error_h"]["mae"] == 0 and res["arrival_error_h"]["frac_inside"] == 1
     assert res["at_last_overpass"]["iou"] == 1 and res["at_reference_area"]["iou"] == 1
+
+
+def test_calibration_window_metrics():
+    import calibrate_fire_model as cal
+    first = np.array([[0, 1], [2, -1]])                      # k = 2 lies outside a k_max = 1 window
+    t_end = np.array([100.0, 200.0, 300.0])
+    lo = np.where(first == 1, 100.0, np.where(first == 2, 200.0, np.nan))
+    hi = np.where(first >= 0, t_end[np.maximum(first, 0)], np.nan)
+    t = np.array([[100.0, np.inf], [250.0, np.inf]])         # (1, 0) unreached by the run end (400 s)
+    m = cal.window_metrics(t, lo, hi, first, t_end, 1, 400.0, 30.0, viirs_area_k1_ha=0.18)
+    # window cells: (0,0) inside -> 0; (0,1) unreached -> penalty arrival 400 s, 200 s late
+    assert m["mae_h"] == pytest.approx((0 + 200) / 2 / 3600)
+    assert m["bias_h"] == pytest.approx(m["mae_h"]) and m["frac_inside"] == 0.5
+    assert m["unreached_frac"] == 0.5
+    assert m["area_ratio_k1"] == pytest.approx(0.09 / 0.18)    # one 30 m cell burnt by 200 s

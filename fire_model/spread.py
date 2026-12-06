@@ -154,13 +154,17 @@ def _window(a, dr, dc, qr=0, qc=0):
 
 
 # --------------------------------------------------------------------------- travel-time graph
-def travel_time_graph(ros_head, dir_max_deg, lb, cell_size_m: float, radius: int = STENCIL_RADIUS):
-    """Sparse directed graph (n_cells x n_cells) of travel times in seconds between cells."""
+def travel_time_graph(ros_head, dir_max_deg, lb, cell_size_m: float, radius: int = STENCIL_RADIUS,
+                      fmt: str = "csr"):
+    """Sparse directed graph (n_cells x n_cells) of travel times in seconds between cells (fmt csr or coo)."""
     ros_head = np.asarray(ros_head, dtype=float)
     shape = ros_head.shape
     dir_max = np.broadcast_to(np.asarray(dir_max_deg, dtype=float), shape)
     lb = np.broadcast_to(np.asarray(lb, dtype=float), shape)
     burnable = ros_head > 0
+    e = eccentricity(lb)
+    r_back_num = ros_head * (1.0 - e)                 # R(gamma) = R_head (1 - e) / (1 - e cos gamma)
+    dmax_rad = np.radians(dir_max)
     idx = np.arange(ros_head.size).reshape(shape)
     rows, cols, data = [], [], []
     for dr, dc in stencil(radius):
@@ -168,7 +172,7 @@ def travel_time_graph(ros_head, dir_max_deg, lb, cell_size_m: float, radius: int
             continue
         cells, corners = crossed_cells(dr, dc)
         azimuth = np.degrees(np.arctan2(dc, -dr))      # east = +col, north = -row
-        r_all = np.where(burnable, ros_in_direction(ros_head, dir_max, lb, azimuth), 1.0)
+        r_all = np.where(burnable, r_back_num / (1.0 - e * np.cos(np.radians(azimuth) - dmax_rad)), 1.0)
         ok = np.ones(_window(idx, dr, dc).shape, dtype=bool)
         slowness = np.zeros(ok.shape)
         for qr, qc, f in cells:
@@ -180,7 +184,8 @@ def travel_time_graph(ros_head, dir_max_deg, lb, cell_size_m: float, radius: int
         cols.append(_window(idx, dr, dc, dr, dc)[ok])
         data.append(cell_size_m * math.hypot(dr, dc) * slowness[ok])
     n = ros_head.size
-    return coo_array((np.concatenate(data), (np.concatenate(rows), np.concatenate(cols))), shape=(n, n)).tocsr()
+    g = coo_array((np.concatenate(data), (np.concatenate(rows), np.concatenate(cols))), shape=(n, n))
+    return g if fmt == "coo" else g.tocsr()
 
 
 def arrival_time(ros_head, dir_max_deg, lb, cell_size_m: float, ignition_cells, radius: int = STENCIL_RADIUS,
@@ -269,7 +274,7 @@ def arrival_time_unsteady(fields, breaks_s, t_end_s: float, cell_size_m: float, 
         sub = (slice(r0, r1), slice(c0, c1))
         wr, wc = r1 - r0, c1 - c0
         n = wr * wc
-        g = travel_time_graph(ros[sub], dmax[sub], lb[sub], cell_size_m, radius).tocoo()
+        g = travel_time_graph(ros[sub], dmax[sub], lb[sub], cell_size_m, radius, fmt="coo")
         b_sub = burned[sub].ravel()
         gl = lambda k: (r0 + k // wc) * nc + (c0 + k % wc)                      # window -> global flat index
 

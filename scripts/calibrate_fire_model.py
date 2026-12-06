@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""Calibration sweep for the Marmaris 2021 fire model (after docs/fire-model-v0-validation.md).
+
+Grid search over the wind adjustment factor and the fuel models of WorldCover tree cover (class 10) and
+shrubland (class 20). Every combination runs with constant wind (wind at t0, ~3 s each); the best
+`--hourly-top` combinations are re-run with hourly ERA5-Land wind (~2 min each to 60 h).
+
+Calibration window: the first `--k-max` + 1 VIIRS overpasses (default k <= 4, up to 49.6 h). After that the
+observed fire nearly stops (suppression), which the model does not represent.
+  mae_h         interval-censored arrival-time error (h) on cells first seen by VIIRS at k <= k_max; cells the
+                model has not reached by the end of the run count with the run end as arrival (penalty)
+  bias_h        signed mean of the same error (+ = model late)
+  iou_mean      mean burned/unburned IoU over overpasses 0..k_max
+  area_ratio_k1 modelled / VIIRS burned area at overpass 1 (14.6 h, end of the first night)
+Ranked by mae_h. One fire, no hold-out: the result is a fit to Marmaris, not a validation.
+
+Outputs: data/processed/fire_model/calibration/sweep.csv (all runs, both weathers).
+
+Usage:
+  python scripts/calibrate_fire_model.py
+  python scripts/calibrate_fire_model.py --waf 0.4 0.6 --tree TU5 TL8 --shrub SH5 --hourly-top 0
+"""
+from __future__ import annotations
+
+import argparse
+import itertools
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
+from fire_model.inputs import Grid, map_fuel, read_fuel_lookup, wind_at  # noqa: E402
+from fire_model.rothermel import Moisture, load_fuel_models  # noqa: E402
+from fire_model.spread import arrival_time, arrival_time_unsteady, surface_fire_grid  # noqa: E402
+from make_viirs_arrival import arrival_error, overpass_agreement  # noqa: E402
+from run_fire_model import build_inputs, hourly_wind  # noqa: E402
+
+TREE, SHRUB = 10, 20          # WorldCover classes
+
+
+def window_metrics(t, lo, hi, first, t_end_s, k_max: int, t_run_end: float, cell: float,
+                   viirs_area_k1_ha: float) -> dict:
+    """Calibration-window metrics (see module docstring). t: arrival (s), inf/NaN = not reached."""
+    t = np.where(np.isfinite(t), t, np.nan)
+    obs = (first >= 0) & (first <= k_max)
+    t_pen = np.where(np.isnan(t), t_run_end, t)                # unreached by the run end: penalty
+    e = arrival_error(t_pen, lo, hi)[obs] / 3600
+    late = np.where(t_pen[obs] > hi[obs], 1.0, -1.0)
+    ov = overpass_agreement(t, first, t_end_s[:k_max + 1])
+    area_k1 = float(np.sum(t <= t_end_s[1]) * cell**2 / 1e4)
+    return dict(mae_h=float(e.mean()), bias_h=float((e * late).mean()), frac_inside=float((e == 0).mean()),
+                iou_mean=float(ov["iou"].mean()), iou_k1=float(ov["iou"].iloc[1]),
+                iou_kmax=float(ov["iou"].iloc[-1]), area_ratio_k1=area_k1 / viirs_area_k1_ha,
+                unreached_frac=float(np.isnan(t[obs]).mean()))
+
+
+def main() -> None:
+    import rasterio
+
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--config", type=Path, default=ROOT / "config.yaml")
+    ap.add_argument("--waf", type=float, nargs="+", default=[0.4, 0.5, 0.6])
+    ap.add_argument("--tree", nargs="+", default=["TU5", "TL8", "SH7", "SH5"], help="fuel for tree cover")
+    ap.add_argument("--shrub", nargs="+", default=["SH5", "SH7"], help="fuel for shrubland")
+    ap.add_argument("--moisture", type=int, nargs=2, default=None, metavar=("DEAD", "LIVE"))
+    ap.add_argument("--k-max", type=int, default=4, help="last VIIRS overpass in the calibration window")
+    ap.add_argument("--hourly-top", type=int, default=3, help="re-run the best N with hourly wind (0 = none)")
+    ap.add_argument("--out", type=Path, default=ROOT / "data/processed/fire_model/calibration")
+    a = ap.parse_args()
+
+    cfg = yaml.safe_load(a.config.read_text(encoding="utf-8"))
+    fm = cfg["fire_model"]
+    grid = Grid.from_config(cfg)
+    cell = grid.cell_size_m
+    models = load_fuel_models()
+    for code in a.tree + a.shrub:
+        if code not in models:
+            raise SystemExit(f"unknown fuel model {code}; choose from {sorted(models)}")
+    elev, slope, aspect, lc = build_inputs(cfg, grid, ROOT / fm["output"], rebuild=False)
+    base_lookup = read_fuel_lookup(ROOT / fm["fuel_lookup"])
+    dead, live = a.moisture or fm["moisture_scenario"]
+    moisture = Moisture.scott_burgan(dead, live)
+
+    viirs = ROOT / "data/processed/viirs_arrival"
+    with rasterio.open(viirs / "arrival_interval.tif") as src:
+        lo, hi = src.read(3).astype(float), src.read(4).astype(float)
+    with rasterio.open(viirs / "first_overpass.tif") as src:
+        first = src.read(1).astype(int)
+    ovp = pd.read_csv(viirs / "overpasses.csv")
+    t0 = pd.Timestamp(cfg["ignition"]["t0_utc"])
+    t_end_s = (pd.to_datetime(ovp["t_end_utc"]) - t0).dt.total_seconds().to_numpy()
+    if not 1 <= a.k_max < len(t_end_s):
+        raise SystemExit(f"--k-max must be in 1..{len(t_end_s) - 1}")
+    t_run_end = float(t_end_s[a.k_max]) + 3600.0
+    viirs_k1 = float(ovp["cum_cells_ha"].iloc[1])
+
+    ip = cfg["ignition"]["point"]
+    ign = grid.cell_of(ip["x"], ip["y"])
+    radius = int(fm["stencil_radius"])
+    wind_csv = ROOT / fm["wind_source"]
+    ws10, wd10 = wind_at(wind_csv, 0.0)
+    breaks, winds = hourly_wind(wind_csv, t_run_end)
+
+    def codes_for(tree, shrub):
+        lookup = dict(base_lookup)
+        lookup[TREE], lookup[SHRUB] = tree, shrub
+        return map_fuel(lc, lookup)
+
+    def run(weather, waf, tree, shrub):
+        codes = codes_for(tree, shrub)
+
+        def fields(speed, frm):
+            return surface_fire_grid(codes, models, moisture, wind_m_s=waf * speed, wind_from_deg=frm,
+                                     slope_deg=slope, aspect_deg=aspect)
+        tic = time.perf_counter()
+        if weather == "constant":
+            t = arrival_time(*fields(ws10, wd10), cell, [ign], radius)
+            t = np.where(t <= t_run_end, t, np.inf)
+        else:
+            t, _, _ = arrival_time_unsteady(lambda i: fields(*winds[i]), breaks, t_run_end, cell, [ign], radius)
+        m = window_metrics(t, lo, hi, first, t_end_s, a.k_max, t_run_end, cell, viirs_k1)
+        row = dict(weather=weather, waf=waf, tree=tree, shrub=shrub, moisture=f"D{dead}L{live}", **m,
+                   seconds=round(time.perf_counter() - tic, 1))
+        print(f"  {weather:8s} WAF {waf:.2f} tree {tree:4s} shrub {shrub:4s}: MAE {m['mae_h']:5.1f} h, "
+              f"bias {m['bias_h']:+5.1f} h, IoU mean {m['iou_mean']:.3f}, area k1 x{m['area_ratio_k1']:.2f} "
+              f"({row['seconds']:.0f} s)", flush=True)
+        return row
+
+    combos = list(itertools.product(a.waf, a.tree, a.shrub))
+    print(f"constant wind: {len(combos)} runs; window k <= {a.k_max} ({t_end_s[a.k_max] / 3600:.1f} h); "
+          f"moisture D{dead}L{live}")
+    rows = [run("constant", *c) for c in combos]
+    best = sorted(rows, key=lambda r: r["mae_h"])[:a.hourly_top]
+    if best:
+        print(f"hourly wind: best {len(best)} of the constant runs")
+        rows += [run("hourly", r["waf"], r["tree"], r["shrub"]) for r in best]
+
+    a.out.mkdir(parents=True, exist_ok=True)
+    df = pd.DataFrame(rows).sort_values("mae_h")
+    df.to_csv(a.out / "sweep.csv", index=False)
+    cols = ["weather", "waf", "tree", "shrub", "mae_h", "bias_h", "frac_inside", "iou_mean", "iou_k1",
+            "area_ratio_k1", "unreached_frac"]
+    print("\nbest 10 by arrival MAE:")
+    print(df[cols].head(10).to_string(index=False, float_format=lambda v: f"{v:.3f}"))
+    print(f"-> {(a.out / 'sweep.csv').relative_to(ROOT)}")
+
+
+if __name__ == "__main__":
+    main()

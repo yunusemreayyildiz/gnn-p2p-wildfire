@@ -76,3 +76,49 @@ Ordered by expected effect on the first-day speed:
 
 Keep the ignition time and point uncertainty in mind (`config.yaml`: at most 15 min later; point ± 1 km).
 They shift arrival times by less than an hour and do not explain a 3–4× speed gap.
+
+## Calibration sweep, first pass (2026-12-06)
+
+`scripts/calibrate_fire_model.py` runs a grid search; results are in
+`data/processed/fire_model/calibration/sweep.csv`.
+
+- Parameters:
+  - wind adjustment factor: 0.4, 0.5, 0.6;
+  - tree-cover fuel: TU5, TL8, SH7, SH5;
+  - shrubland fuel: SH5, SH7.
+- Window: VIIRS overpasses k ≤ 4 (first 49.6 h).
+- Objective: arrival-time MAE on the cells first seen in that window. Cells the model has not reached by the end
+  of the run count with the run end as their arrival.
+- Procedure: 24 runs with constant wind, then the best 3 again with hourly wind.
+
+Findings:
+
+- **The tree-cover fuel dominates.**
+  - With constant wind, tree cover as TU5 gives a window MAE of 21–22 h, TL8 27 h, SH7 6–8 h and SH5 4.3–4.5 h.
+  - Shrubland SH5 vs SH7 changes it by ≤ 1.3 h.
+- **The wind adjustment factor barely matters (≤ 1 h).** The first-night run went SSW, across the t0 wind.
+  A higher factor lengthens the ellipse and slows the flanks, so it does not help in that direction.
+- **Best: hourly wind, factor 0.5–0.6, tree cover and shrubland both SH5.**
+  - Window MAE 2.6–2.7 h; 62–68 % of the cells inside their VIIRS interval; bias −2.2 h.
+  - Area at 14.6 h about 2× VIIRS: the fire also spreads outside the reference.
+- **Full horizon** (hourly wind, factor 0.5, tree cover SH5, run to 168 h):
+
+  | Metric | Value |
+  |---|---|
+  | Arrival error: MAE / median | 13.6 h / 0.0 h |
+  | Cells inside their interval | 50 % |
+  | Cells early / late | 39 % / 11 % |
+  | Area burnt after 12 h | 7,817 ha |
+  | Area burnt after 24 h | 24,330 ha |
+  | IoU at equal area (13.7 h) | 0.55 |
+  | Front speed: median / p90 | 10.9 / 25.5 m/min |
+
+**Conclusion.** One fuel change fixes the first-night speed. The remaining error is structural: the real fire
+slowed from day 2 (suppression, fuel breaks, overnight moisture recovery), and the model has no mechanism for that.
+
+Caveats:
+
+- SH5 for tree cover is a fitted value, not a fuel survey. It is plausible for *Pinus brutia* over dense maquis,
+  but the Kucuk et al. (2015) custom models are the physically grounded alternative.
+- One fire with no hold-out: these numbers measure fit, not predictive skill. Milas 2021 (same week and
+  province) is the natural hold-out.
