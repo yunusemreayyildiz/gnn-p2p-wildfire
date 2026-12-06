@@ -22,16 +22,23 @@ cellular automaton fire model, starting with the **Marmaris 2021** test fire.
 ## 0. Area and time window
 
 - **Time window (search window, not fire duration):** 2021-07-28 to 2021-08-12 UTC.
-- **AOI:** derive it from the İTÜ dNBR burned-area GeoJSON plus a 5 km buffer:
+- **AOI:** the EFFIS burnt-area polygon of the fire (id 51942, section 2.4) plus a 5 km buffer, computed by
+  `aoi_bbox()` in `scripts/fetch_data.py`, which all downloads use. EFFIS needs no account and is fetched
+  automatically if missing, so the AOI no longer depends on the İTÜ layer:
 
   ```python
   import geopandas as gpd
-  burned = gpd.read_file("data/raw/itu_dnbr/marmaris_2021.geojson")
+  burned = gpd.read_file("data/raw/effis/effis_marmaris_2021.gpkg")
   aoi = burned.to_crs(32635).buffer(5000).to_crs(4326)
   print(",".join(f"{v:.3f}" for v in aoi.total_bounds))   # west,south,east,north
   ```
 
-- **Result:** `AOI=28.064,36.654,28.352,37.076` (computed by `scripts/fetch_data.py`, which all downloads use).
+- **Result:** `AOI=28.065,36.654,28.350,36.893`. Our own Sentinel-2 polygon gives almost the same bounds
+  (`28.061,36.654,28.351,36.894`).
+- **Before 2026-12-06** the AOI came from the İTÜ GeoJSON: `28.064,36.654,28.352,37.076`. Its northern edge came
+  from a single 0.08 ha patch about 20 km north of the fire. The raw downloads made before this date cover that
+  larger box, a superset of the current AOI; re-running `fetch_data.py` gives smaller crops. SEVIRI outputs
+  (`make_seviri_frp.py`) are identical with either AOI.
 - **Provisional bbox** used in the snippets below (generous, covers Marmaris and the Bozburun peninsula):
   `BBOX=27.90,36.60,28.60,37.10` (west,south,east,north). Replace it everywhere once the real bounds are known.
 

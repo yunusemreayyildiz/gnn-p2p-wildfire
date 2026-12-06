@@ -19,7 +19,10 @@ import requests
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
-BURNED = ROOT / "data" / "marmaris_2021.geojson"
+# AOI source: the EFFIS burnt-area polygon of the Marmaris fire (CC BY 4.0, no account), selected by its
+# EFFIS id so the AOI does not depend on a bbox. Fetched automatically on first use (fetch_effis).
+EFFIS_FIRE_ID = "51942"
+EFFIS_FIRE = RAW / "effis" / "effis_marmaris_2021.gpkg"
 WINDOW = ("2021-07-28", "2021-08-12")
 UTM = "EPSG:32635"
 
@@ -38,10 +41,13 @@ def load_env(path: Path = ROOT / ".env") -> None:
 
 
 def aoi_bbox(buffer_m: float = 5000) -> tuple[float, float, float, float]:
-    """west, south, east, north (EPSG:4326) of the burned area + buffer."""
+    """west, south, east, north (EPSG:4326) of the EFFIS burned area + buffer."""
     import geopandas as gpd
 
-    b = gpd.read_file(BURNED).to_crs(32635).buffer(buffer_m).to_crs(4326)
+    if not EFFIS_FIRE.exists():
+        print("[effis] needed for the AOI")
+        fetch_effis()
+    b = gpd.read_file(EFFIS_FIRE).to_crs(32635).buffer(buffer_m).to_crs(4326)
     w, s, e, n = b.total_bounds
     return tuple(round(float(v), 3) for v in (w, s, e, n))
 
@@ -427,7 +433,8 @@ def fetch_openmeteo(bbox) -> None:
 
 
 # ------------------------------------------------------------------------ EFFIS
-def fetch_effis(bbox) -> None:
+def fetch_effis(bbox=None) -> None:
+    """EFFIS layer; the Marmaris fire by id (AOI source) and all EFFIS polygons in the AOI."""
     d = RAW / "effis"
     d.mkdir(parents=True, exist_ok=True)
     url = "https://forest-fire.emergency.copernicus.eu/downloads/data.request.form/effis_layer.zip"
@@ -444,14 +451,20 @@ def fetch_effis(bbox) -> None:
     shp = d / "effis_layer" / "modis.ba.poly.shp"
     if not shp.exists():
         zipfile.ZipFile(z).extractall(d)
+    m = gpd.read_file(shp, where=f"id = '{EFFIS_FIRE_ID}'")
+    if len(m) != 1:
+        raise SystemExit(f"EFFIS id {EFFIS_FIRE_ID}: expected 1 polygon, found {len(m)}")
+    fd = str(m["FIREDATE"].iloc[0])[:10]
+    if not WINDOW[0] <= fd <= WINDOW[1]:
+        raise SystemExit(f"EFFIS id {EFFIS_FIRE_ID}: FIREDATE {fd} outside {WINDOW} (layer changed?)")
+    m.to_file(EFFIS_FIRE, driver="GPKG")
+    for _, r in m.iterrows():
+        print(f"  effis Marmaris 2021: id {r['id']}, {r['FIREDATE']} -> {r['FINALDATE']}, {r['AREA_HA']} ha")
+    if bbox is None:
+        bbox = aoi_bbox()
     g = gpd.read_file(shp, bbox=gpd.GeoSeries([box(*bbox)], crs=4326))
     g.to_file(d / "effis_marmaris_aoi.gpkg", driver="GPKG")
     print(f"  effis: {len(g)} polygons in AOI -> effis_marmaris_aoi.gpkg")
-    fd = g["FIREDATE"].astype(str).str[:10]
-    m = g[(fd >= WINDOW[0]) & (fd <= WINDOW[1])]
-    m.to_file(d / "effis_marmaris_2021.gpkg", driver="GPKG")
-    for _, r in m.iterrows():
-        print(f"  effis Marmaris 2021: id {r['id']}, {r['FIREDATE']} -> {r['FINALDATE']}, {r['AREA_HA']} ha")
 
 
 # -------------------------------------------------------------- Global Fire Atlas
