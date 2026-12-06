@@ -55,6 +55,7 @@ scripts/gen_schemas.py            YAML -> PyArrow + Pydantic generator (--check 
 scripts/validate_dataset.py       Dataset validator (schema, keys, leakage, consistency)
 scripts/make_mock_dataset.py      Tiny mock dataset for end-to-end tests
 scripts/make_mock_fire_trace.py   Mock fire_trace (analytic ellipse, not Rothermel); fixes the output contract
+scripts/make_synthetic_fire_dataset.py  Synthetic world through the real fire model -> nodes + fire_trace (CI)
 scripts/fetch_data.py             Raw data downloads (FIRMS, SEVIRI, ERA5-Land, DEM, Sentinel-2, WorldCover, ...)
 scripts/make_*.py                 Processing: burned polygon, reference raster, VIIRS arrival, SEVIRI FRP, ERA5-Land
 main.py                           Holes in the reference burned polygon and fill variants
@@ -106,7 +107,8 @@ python scripts/make_viirs_arrival.py        # interval-censored arrival times fr
 python scripts/make_seviri_frp.py           # 15 min FRP time series (ignition time)
 python scripts/make_era5land_weather.py     # hourly weather on the ERA5-Land grid
 python scripts/run_synthetic_spread.py     # fire model check: arrival-time quick-look on synthetic worlds
-python scripts/run_fire_model.py           # Marmaris v0 run: inputs -> arrival-time GeoTIFF -> nodes + fire_trace
+python scripts/run_fire_model.py           # Marmaris v0: inputs -> arrival time -> data/processed/data_fire_v0 (validated)
+python scripts/make_synthetic_fire_dataset.py out   # tiny synthetic fire dataset (CI)
 ```
 
 ## Data

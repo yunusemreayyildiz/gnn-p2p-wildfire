@@ -29,3 +29,9 @@ jobs:
 
       - name: Tests
         run: python -m pytest tests -q
+
+      # Fire model end to end on a synthetic world (no raw data); the output must pass the fire-only validator.
+      - name: Synthetic fire dataset validates
+        run: |
+          python scripts/make_synthetic_fire_dataset.py "$RUNNER_TEMP/synthetic_fire"
+          python scripts/validate_dataset.py "$RUNNER_TEMP/synthetic_fire" --fire-only --strict

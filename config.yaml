@@ -40,7 +40,7 @@ fire_model:
   output: data/processed/fire_model
   export:
     # Phase 3 (fire_model/export.py): nodes/<deployment_id>.csv and fire_trace.parquet
-    out: data/processed/fire_model/dataset
+    out: data/processed/data_fire_v0   # hand-over directory (git-ignored)
     fire_id: MAR2021_v0
     duration: reference_area     # seconds, or reference_area = when the modelled area equals the reference
     fail_margin_s: 0             # t_fail_s = t_arrival_s - margin (open decision, schemas.yaml)

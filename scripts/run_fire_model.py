@@ -9,13 +9,15 @@ Outputs (config `fire_model.output`, default data/processed/fire_model/):
   spread_30m.tif     band 1 head ROS (m/min), 2 direction of max spread (deg), 3 length-to-breadth ratio
   arrival_30m.tif    arrival time (s from ignition), NaN = never reached
   quicklook.png      arrival time (h) with the reference burned-area outline and the nodes
-Dataset (config `fire_model.export.out`, phase 3): nodes/<deployment_id>.csv, fire_trace.parquet
-(failure_model fire and matched random; fire_model/export.py). --no-export skips it.
+Dataset (out_dir argument, default config `fire_model.export.out`): nodes/<deployment_id>.csv,
+fire_trace.parquet (failure_model fire and matched random) and fire_run.json (code commit, settings) from
+fire_model/export.py, then checked with validate_dataset.py --fire-only (exit 1 on errors). --no-export skips it.
 A shape-only preview is printed: IoU with the reference at the time the modelled area equals the reference
 area. It is not the validation (phase 5: VIIRS arrival intervals, timing).
 
 Usage:
   python scripts/run_fire_model.py
+  python scripts/run_fire_model.py data/processed/data_fire_v0
   python scripts/run_fire_model.py --waf 0.3 --moisture 2 2 --lookup my_lookup.csv
 """
 from __future__ import annotations
@@ -33,7 +35,7 @@ from fire_model.inputs import (Grid, majority_to_grid, map_fuel, read_fuel_looku
                                warp_to_grid, wind_at)
 from fire_model.rothermel import Moisture, load_fuel_models  # noqa: E402
 from fire_model.export import (Deployment, deploy_nodes, fire_rows, flame_length_at_arrival,  # noqa: E402
-                               random_rows, write_dataset)
+                               random_rows, validate_fire_only, write_dataset)
 from fire_model.spread import arrival_time, surface_fire_grid  # noqa: E402
 
 
@@ -70,6 +72,7 @@ def build_inputs(cfg: dict, grid: Grid, out: Path, rebuild: bool):
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("out_dir", type=Path, nargs="?", help="dataset directory (default: config fire_model.export.out)")
     ap.add_argument("--config", type=Path, default=ROOT / "config.yaml")
     ap.add_argument("--waf", type=float, help="wind adjustment factor (default: config)")
     ap.add_argument("--moisture", type=int, nargs=2, metavar=("DEAD", "LIVE"), help="Scott & Burgan scenario 1-4")
@@ -125,13 +128,20 @@ def main() -> None:
     print(f"arrival: -> {(out / 'arrival_30m.tif').relative_to(ROOT)}")
 
     ref, t_eq = reference_preview(cfg, grid, t)
-    nodes, failed = None, None
+    nodes, failed, n_err = None, None, 0
     if not a.no_export:
-        nodes, failed = export(cfg, grid, t, pred, ros, dmax, lb, heat, elev, codes, ign, t_eq)
+        settings = dict(wind_10m_m_s=round(ws10, 3), wind_from_deg=round(wd10, 1), wind_adjustment_factor=waf,
+                        moisture_scenario=f"D{dead}L{live}", fuel_lookup=lookup_path.name, stencil_radius=radius,
+                        ignition_cell=list(ign), weather="constant, value at t0")
+        ds = a.out_dir if a.out_dir else ROOT / fm["export"]["out"]
+        nodes, failed = export(cfg, grid, t, pred, ros, dmax, lb, heat, elev, codes, ign, t_eq, ds, settings)
+        n_err = validate_fire_only(ds)
     quicklook(grid, t, ign, ref, nodes, failed, out)
+    if n_err:
+        raise SystemExit(f"dataset {ds} has {n_err} validation error(s)")
 
 
-def export(cfg, grid, t, pred, ros, dmax, lb, heat, elev, codes, ign, t_eq):
+def export(cfg, grid, t, pred, ros, dmax, lb, heat, elev, codes, ign, t_eq, ds: Path, settings: dict):
     ex = cfg["fire_model"]["export"]
     d = ex["deployment"]
     if d.get("box"):
@@ -156,15 +166,26 @@ def export(cfg, grid, t, pred, ros, dmax, lb, heat, elev, codes, ign, t_eq):
     flame = flame_length_at_arrival(ros, dmax, lb, heat, pred)
     fire = fire_rows(nodes, grid, ex["fire_id"], t, flame, duration, float(ex.get("fail_margin_s", 0)))
     rows = fire + random_rows(fire, int(ex.get("random_seed", 0)))
-    ds = ROOT / ex["out"]
-    write_dataset(ds, nodes, rows)
+    info = dict(
+        fire_ids=[ex["fire_id"]], deployment_ids=[dep.deployment_id], status="v0, uncalibrated",
+        description="Marmaris 2021 (Muğla), Rothermel surface fire + elliptical minimum-travel-time spread",
+        crs=grid.crs, t0_utc=cfg["ignition"]["t0_utc"], ignition_xy=[ip["x"], ip["y"]],
+        grid=dict(cell_size_m=grid.cell_size_m, origin_x=grid.origin_x, origin_y=grid.origin_y,
+                  nrows=grid.nrows, ncols=grid.ncols),
+        duration_s=duration, duration_rule=str(ex["duration"]), fail_margin_s=float(ex.get("fail_margin_s", 0)),
+        random_matching="same count, same failure-time multiset, nodes uniform at random",
+        random_seed=int(ex.get("random_seed", 0)),
+        deployment=dict(layout=dep.layout, box=list(box), spacing_m=dep.spacing_m, n_nodes=len(nodes),
+                        seed=dep.seed, sink="furthest from ignition" if dep.sink_xy is None else list(dep.sink_xy)),
+        model=settings)
+    write_dataset(ds, nodes, rows, info)
 
     failed = np.array([r["t_fail_s"] is not None for r in fire])
     fl = [r["flame_length_m"] for r in fire if r["flame_length_m"] is not None]
     print(f"export: {len(nodes)} nodes ({dep.layout}, box {box[2] - box[0]:.0f} x {box[3] - box[1]:.0f} m), "
           f"fire {ex['fire_id']} until {duration / 3600:.1f} h: {failed.sum()} nodes fail"
           + (f", flame length median {np.median(fl):.1f} m, max {max(fl):.1f} m" if fl else ""))
-    print(f"export: -> {ds.relative_to(ROOT)}/nodes/{dep.deployment_id}.csv, fire_trace.parquet ({len(rows)} rows)")
+    print(f"export: -> {ds}: nodes/{dep.deployment_id}.csv, fire_trace.parquet ({len(rows)} rows), fire_run.json")
     return nodes, failed
 
 

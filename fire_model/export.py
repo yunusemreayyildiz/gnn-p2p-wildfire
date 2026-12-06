@@ -13,12 +13,17 @@
                    drawn uniformly at random; t_arrival_s and flame_length_m null. The matching function is
                    swappable (open decision in schemas.yaml).
 
-Writes <out>/nodes/<deployment_id>.csv and <out>/fire_trace.parquet (the layout of validate_dataset.py).
+Writes <out>/nodes/<deployment_id>.csv and <out>/fire_trace.parquet (the layout of validate_dataset.py,
+checked with --fire-only), plus <out>/fire_run.json: provenance for the network owner's scenario_manifest
+(code_commit_fire_model, fire_seed) and the run settings.
 """
 from __future__ import annotations
 
+import json
 import random
+import subprocess
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
@@ -191,15 +196,54 @@ def random_rows(fire: list[dict], seed: int = 0,
             for n in sorted(ids)]
 
 
-def write_dataset(out: Path, nodes: pd.DataFrame, rows: list[dict]) -> None:
-    """<out>/nodes/<deployment_id>.csv and <out>/fire_trace.parquet with the generated pyarrow schemas."""
+def code_commit(repo: Path | None = None) -> str:
+    """Git commit of the fire-model code, with "-dirty" if the working tree has changes; "unknown" without git."""
+    repo = repo or Path(__file__).resolve().parent.parent
+    try:
+        run = lambda *a: subprocess.run(["git", *a], cwd=repo, capture_output=True, text=True, check=True).stdout
+        sha = run("rev-parse", "HEAD").strip()
+        dirty = run("status", "--porcelain", "--untracked-files=no").strip()
+        return sha + ("-dirty" if dirty else "")
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+
+
+def write_dataset(out: Path, nodes: pd.DataFrame, rows: list[dict], run_info: dict | None = None) -> None:
+    """<out>/nodes/<deployment_id>.csv and <out>/fire_trace.parquet with the generated pyarrow schemas;
+    <out>/fire_run.json if run_info is given (code commit, schema version and creation time are added)."""
     import pyarrow as pa
     import pyarrow.parquet as pq
 
-    from generated.pyarrow_schemas import SCHEMAS
+    from generated.pyarrow_schemas import SCHEMA_VERSION, SCHEMAS
 
     (out / "nodes").mkdir(parents=True, exist_ok=True)
     cols = [f.name for f in SCHEMAS["nodes"]]
     for dep, df in nodes.groupby("deployment_id"):
         df[cols].to_csv(out / "nodes" / f"{dep}.csv", index=False)
     pq.write_table(pa.Table.from_pylist(rows, schema=SCHEMAS["fire_trace"]), out / "fire_trace.parquet")
+    if run_info is not None:
+        info = dict(code_commit_fire_model=code_commit(), fire_seed=None, schema_version=SCHEMA_VERSION,
+                    created_utc=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), **run_info)
+        (out / "fire_run.json").write_text(json.dumps(info, indent=2, default=_json_default), encoding="utf-8")
+
+
+def _json_default(v):
+    if isinstance(v, np.generic):
+        return v.item()
+    if isinstance(v, (tuple, Path)):
+        return list(v) if isinstance(v, tuple) else str(v)
+    raise TypeError(f"not JSON serialisable: {type(v)}")
+
+
+def validate_fire_only(out: Path) -> int:
+    """Run scripts/validate_dataset.py --fire-only on <out>; prints the report, returns the error count."""
+    import sys
+    scripts = str(Path(__file__).resolve().parent.parent / "scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    import validate_dataset as vd
+
+    rep = vd.Report()
+    vd.validate(out, rep, fire_only=True)
+    rep.print()
+    return rep.total("error")
