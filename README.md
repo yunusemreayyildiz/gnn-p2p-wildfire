@@ -1,7 +1,7 @@
 # Fire-Aware Sensor Network Resilience Testbed
 Routing resilience and early link-failure prediction with GNNs in wildfire-affected sensor networks: a simulation study for a pilot region in Mugla, Turkiye.
 
-> **Status:** early development (Weeks 1-2: interface schemas, mock data, feasibility study). Interfaces and schemas may change until `v0.1-schema` is tagged and the open decisions below are closed.
+> **Status:** early development. Interface schemas, mock data and the fire-model data pipeline for Marmaris 2021 (downloads, validation references, ignition estimate, Scott & Burgan fuel table) are in place; the Rothermel and spread code is next (see [`docs/fire-model-roadmap.md`](docs/fire-model-roadmap.md)). Interfaces and schemas may change until `v0.1-schema` is tagged and the open decisions below are closed.
 
 ## Overview
 
@@ -43,19 +43,26 @@ The GNN input is **network telemetry only**. No fire-derived feature (flame leng
 ## Repository layout
 
 ```
-schemas/schemas.yaml           Single source of truth for all dataset schemas
-generated/                     PyArrow schemas and Pydantic models (generated, do not edit)
-scripts/gen_schemas.py         YAML -> PyArrow + Pydantic generator (--check for CI)
-scripts/validate_dataset.py    Dataset validator (schema, keys, leakage, consistency)
-scripts/make_mock_dataset.py   Tiny mock dataset for end-to-end tests
-tests/                         Schema, generator and validator tests
-.github/workflows/ci.yml       CI: generated files up to date + tests
+schemas/schemas.yaml              Single source of truth for all dataset schemas
+generated/                        PyArrow schemas and Pydantic models (generated, do not edit)
+config.yaml                       Fire-model grid (30 m, EPSG:32635), reference polygon, ignition time and point
+fire_model/fuel_models.yaml       Scott & Burgan fuel models in SI units (8 models for Mugla)
+scripts/gen_schemas.py            YAML -> PyArrow + Pydantic generator (--check for CI)
+scripts/validate_dataset.py       Dataset validator (schema, keys, leakage, consistency)
+scripts/make_mock_dataset.py      Tiny mock dataset for end-to-end tests
+scripts/make_mock_fire_trace.py   Mock fire_trace (analytic ellipse, not Rothermel); fixes the output contract
+scripts/fetch_data.py             Raw data downloads (FIRMS, SEVIRI, ERA5-Land, DEM, Sentinel-2, WorldCover, ...)
+scripts/make_*.py                 Processing: burned polygon, reference raster, VIIRS arrival, SEVIRI FRP, ERA5-Land
+main.py                           Holes in the reference burned polygon and fill variants
+docs/                             Data sources, fire-model roadmap, literature report (Turkish)
+tests/                            Schema, validator, data-pipeline and fuel-model tests
+.github/workflows/ci.yml          CI: generated files up to date + tests
 
 # planned
-fire_model/                    Fire and environment model (Python)
-network_model/                 OMNeT++ / SimPy network model
-ml/                            Baselines and GNN experiments
-docs/                          Project proposal, ADRs, interface notes
+fire_model/*.py                   Rothermel, elliptical spread, inputs, fire_trace export
+network_model/                    OMNeT++ / SimPy network model
+ml/                               Baselines and GNN experiments
+docs/adr/                         Architecture decision records
 ```
 
 ## Getting started
@@ -76,6 +83,25 @@ python scripts/validate_dataset.py data_mock
 
 # run the tests
 python -m pytest tests -q
+```
+
+### Fire-model data pipeline (Marmaris 2021)
+
+Sources, licences and methods are described in [`docs/data-sources.md`](docs/data-sources.md). Credentials go in
+the git-ignored `.env`: `FIRMS_MAP_KEY` (FIRMS), `LSA_USER` / `LSA_PASSWORD` (SEVIRI) and `CDSAPI_URL` /
+`CDSAPI_KEY` (ERA5-Land, CERRA). Raw files go to `data/raw/<source>/` (each with a `SOURCE.md`), processed files
+to `data/processed/`.
+
+`fetch_data.py` derives the AOI from the EFFIS burnt-area polygon of the fire (id 51942) plus 5 km, and downloads
+EFFIS first if it is missing.
+
+```bash
+python scripts/fetch_data.py all            # or a subset, e.g. dem openmeteo s2
+python scripts/make_burned_polygon.py       # own Sentinel-2 dNBR burned polygon (reference for IoU)
+python scripts/make_ref_raster.py           # 30 m burn-fraction raster on the config.yaml grid
+python scripts/make_viirs_arrival.py        # interval-censored arrival times from VIIRS overpasses
+python scripts/make_seviri_frp.py           # 15 min FRP time series (ignition time)
+python scripts/make_era5land_weather.py     # hourly weather on the ERA5-Land grid
 ```
 
 ## Data

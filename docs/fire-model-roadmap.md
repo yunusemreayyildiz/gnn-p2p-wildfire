@@ -2,7 +2,7 @@
 
 - Owner: fire model and environment data
 - Horizon: about 4 weeks
-- Status: draft (2026-12-05)
+- Status: draft (2026-12-05); checklist updated 2026-12-06
 - Data sources: see [`data-sources.md`](data-sources.md)
 
 ## Goal
@@ -27,22 +27,24 @@ with zero errors. The rest of the team can then work on real fire-driven failure
   ```
   fire_model/
     rothermel.py      # single-cell rate of spread (ROS), pure numpy
-    fuel_models.py    # Scott & Burgan 40 parameter table
+    fuel_models.yaml  # Scott & Burgan parameters in SI (done: 8 models selected for Muğla)
     spread.py         # elliptical spread + arrival-time grid
     inputs.py         # DEM, fuel, wind rasters onto one common grid
     export.py         # arrival-time raster -> fire_trace / nodes
-    config.yaml
+  config.yaml         # repo root: grid, reference polygon, ignition time and point (done)
   scripts/run_fire_model.py
   tests/test_fire_model_*.py
   ```
 
 - Branch `feat/fire-model-core`; one small PR per phase. `main` stays green.
+  The data pipeline, validation references and fuel table were done on `feat/fire-trace-mock`.
 
 ## Phase 1: core model on a synthetic world (week 1)
 
 **Rothermel (single cell)**
 
-- Add the Scott & Burgan parameter table (RMRS-GTR-153). Start with 2–3 models (e.g. GR2, SH5, TL3).
+- Add the Scott & Burgan parameter table (RMRS-GTR-153). Done: `fire_model/fuel_models.yaml` holds 8 models
+  (GR2, GS2, SH5, SH7, TU5, TL3, TL5, TL8), checked against GTR-153 and pyrothermel in `tests/test_fuel_models.py`.
 - `ros(fuel, moisture, wind_midflame, slope)` returns head-fire ROS, direction of maximum spread and Byram intensity.
 - Test against BehavePlus values or a reference implementation (e.g. pyretechnics, **[check]**) for a few input
   combinations, tolerance 5 %. Use the reference only in tests, not as a model dependency.
@@ -130,14 +132,14 @@ Crown fire, suppression, hourly moisture, OGM fuel data, NDMI live fuel moisture
 
 | # | Task | Phase | Status |
 |---|---|---|---|
-| 1 | Skeleton, config, branch | 0 | todo |
-| 2 | Scott & Burgan table + Rothermel ROS + reference tests | 1 | todo |
+| 1 | Skeleton, config, branch | 0 | in progress: `config.yaml` (30 m grid, `EPSG:32635`, reference, ignition) and `fire_model/` exist; no model modules yet |
+| 2 | Scott & Burgan table + Rothermel ROS + reference tests | 1 | in progress: table done (8 models, SI, GTR-153 + pyrothermel tests); `rothermel.py` todo |
 | 3 | Elliptical spread + 16-neighbour Dijkstra + shape tests | 1 | todo |
-| 4 | DEM, CORINE lookup, ERA5-Land wind, fixed moisture on one grid | 2 | todo |
+| 4 | DEM, CORINE lookup, ERA5-Land wind, fixed moisture on one grid | 2 | in progress: DEM, WorldCover and ERA5-Land downloaded (`fetch_data.py`), ERA5-Land processed (`make_era5land_weather.py`); CORINE not downloaded yet (CLMS login); slope/aspect, fuel lookup and common grid todo |
 | 5 | Marmaris arrival-time GeoTIFF | 2 | todo |
-| 6 | Deployment generator + `nodes` export | 3 | todo |
-| 7 | `fire_trace` export (fire + matched random) | 3 | todo |
+| 6 | Deployment generator + `nodes` export | 3 | mock only: `make_mock_fire_trace.py` generates synthetic nodes |
+| 7 | `fire_trace` export (fire + matched random) | 3 | mock only: `make_mock_fire_trace.py` (analytic ellipse) fixes the output contract and random matching |
 | 8 | Validator option A or B agreed and implemented | 4 | todo |
 | 9 | `run_fire_model.py` + CI job | 4 | todo |
 | 10 | Hand over `data_fire_v0/` | 4 | todo |
-| 11 | v0 validation note (IoU, arrival error, ROS check) | 5 | todo |
+| 11 | v0 validation note (IoU, arrival error, ROS check) | 5 | references ready: own dNBR burned polygon + 30 m reference raster, VIIRS arrival intervals, SEVIRI FRP; note todo |
