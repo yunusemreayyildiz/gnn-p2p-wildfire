@@ -1,0 +1,103 @@
+# Scott & Burgan (2005) standard fire behavior fuel models, SI units.
+# Source: Scott, J. H. & Burgan, R. E. (2005), RMRS-GTR-153, Table 7 (imperial units).
+# Model choice: docs/"Orman Yangını Modelleme ve Yakıt Modelleri — Revize Teknik Literatür Raporu.md",
+# section "Muğla kızılçam–maki için yakıt modeli eşleştirmesi".
+#
+# Single internal unit system is SI. Values were converted from GTR-153 with exact factors:
+#   load   t/ac  -> kg/m2  x 0.2241702   (short ton = 2000 lb, lb = 0.45359237 kg, acre = 43560 ft2)
+#   depth  ft    -> m      x 0.3048
+#   sigma  1/ft  -> 1/m    x 3.2808399
+#   heat   Btu/lb -> kJ/kg x 2.326
+#   moisture %   -> fraction / 100
+# tests/test_fuel_models.py checks every value against the GTR-153 table and, if installed, pyrothermel.
+#
+# sav_m_inv is null where the class has no load in the model (GTR-153 leaves it blank).
+
+units:
+  load: kg/m2
+  depth: m
+  sav: 1/m
+  moisture: fraction
+  heat_content: kJ/kg
+
+# Values shared by all 40 Scott & Burgan models (Rothermel 1972 constants).
+constants:
+  heat_content_kj_kg: 18608.0        # 8000 Btu/lb, dead and live
+  sav_dead_10h_m_inv: 357.6          # 109 1/ft
+  sav_dead_100h_m_inv: 98.4          # 30 1/ft
+  particle_density_kg_m3: 512.6      # 32 lb/ft3
+  mineral_total_frac: 0.0555
+  mineral_effective_frac: 0.010
+
+models:
+  GR2:
+    number: 102
+    name: Low load, dry climate grass
+    dynamic: true
+    depth_m: 0.3048
+    mx_dead_frac: 0.15
+    load_kg_m2: {dead_1h: 0.022417,dead_10h: 0.0, dead_100h: 0.0, live_herb: 0.22417, live_woody: 0.0}
+    sav_m_inv: {dead_1h: 6561.7, live_herb: 5905.5, live_woody: null}
+
+  GS2:
+    number: 122
+    name: Moderate load, dry climate grass-shrub
+    dynamic: true
+    depth_m: 0.4572
+    mx_dead_frac: 0.15
+    load_kg_m2: {dead_1h: 0.11209, dead_10h: 0.11209, dead_100h: 0.0, live_herb: 0.13450, live_woody: 0.22417}
+    sav_m_inv: {dead_1h: 6561.7, live_herb: 5905.5, live_woody: 5905.5}
+
+  SH5:
+    number: 145
+    name: High load, dry climate shrub
+    dynamic: false
+    depth_m: 1.8288
+    mx_dead_frac: 0.15
+    load_kg_m2: {dead_1h: 0.80701, dead_10h: 0.47076, dead_100h: 0.0, live_herb: 0.0, live_woody: 0.65009}
+    sav_m_inv: {dead_1h: 2460.6, live_herb: null, live_woody: 5249.3}
+
+  SH7:
+    number: 147
+    name: Very high load, dry climate shrub
+    dynamic: false
+    depth_m: 1.8288
+    mx_dead_frac: 0.15
+    load_kg_m2: {dead_1h: 0.78460, dead_10h: 1.18810, dead_100h: 0.49317, live_herb: 0.0, live_woody: 0.76218}
+    sav_m_inv: {dead_1h: 2460.6, live_herb: null, live_woody: 5249.3}
+
+  TU5:
+    number: 165
+    name: Very high load, dry climate timber-shrub
+    dynamic: false
+    depth_m: 0.3048
+    mx_dead_frac: 0.25
+    load_kg_m2: {dead_1h: 0.89668, dead_10h: 0.89668, dead_100h: 0.67251, live_herb: 0.0, live_woody: 0.67251}
+    sav_m_inv: {dead_1h: 4921.3, live_herb: null, live_woody: 2460.6}
+
+  TL3:
+    number: 183
+    name: Moderate load conifer litter
+    dynamic: false
+    depth_m: 0.09144
+    mx_dead_frac: 0.20
+    load_kg_m2: {dead_1h: 0.11209, dead_10h: 0.49317, dead_100h: 0.62768, live_herb: 0.0, live_woody: 0.0}
+    sav_m_inv: {dead_1h: 6561.7, live_herb: null, live_woody: null}
+
+  TL5:
+    number: 185
+    name: High load conifer litter
+    dynamic: false
+    depth_m: 0.18288
+    mx_dead_frac: 0.25
+    load_kg_m2: {dead_1h: 0.25780, dead_10h: 0.56043, dead_100h: 0.98635, live_herb: 0.0, live_woody: 0.0}
+    sav_m_inv: {dead_1h: 6561.7, live_herb: null, live_woody: null}
+
+  TL8:
+    number: 188
+    name: Long-needle litter
+    dynamic: false
+    depth_m: 0.09144
+    mx_dead_frac: 0.35
+    load_kg_m2: {dead_1h: 1.30019, dead_10h: 0.31384, dead_100h: 0.24659, live_herb: 0.0, live_woody: 0.0}
+    sav_m_inv: {dead_1h: 5905.5, live_herb: null, live_woody: null}
