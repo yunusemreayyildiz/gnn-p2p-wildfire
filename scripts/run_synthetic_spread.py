@@ -5,7 +5,7 @@ Four 6 x 6 km worlds on 30 m cells, one fuel model, Scott & Burgan D1L1 moisture
   a) flat, no wind                       -> circle
   b) flat, constant wind                 -> ellipse; dashed: exact ellipse from the ignition at the rear focus
   c) uniform 20° slope facing south      -> faster upslope (north)
-  d) wind + non-burnable road with a gap and a lake
+  d) wind + non-burnable road with a gap, and a lake downwind of the ignition
 
 Outputs (default data/synthetic/): spread_quicklook.png and spread_runs.npz (arrival times in s, inf = unburnt).
 
@@ -60,14 +60,16 @@ def main() -> None:
     c = N // 2
     rr, cc = np.mgrid[:N, :N]
 
-    # d) road: one-cell diagonal line with a gap; lake: disc
+    head_wind = (a.wind_from + 180.0) % 360.0
+    hr, hc = -math.cos(math.radians(head_wind)), math.sin(math.radians(head_wind))   # downwind step in (row, col)
+    back = (round(c - 40 * hr), round(c - 40 * hc))
+
+    # d) road: one-cell diagonal line with a gap; lake: disc 900 m downwind of the ignition, clear of the road,
+    #    so the fire has to split around it and leaves a shadow behind it
     codes_d = codes.copy()
     road = (rr - cc == -20) & (np.abs(rr - 70) > 3)
     codes_d[road] = "NB"
-    codes_d[np.hypot(rr - 120, cc - 140) < 18] = "NB"
-
-    head_wind = (a.wind_from + 180.0) % 360.0
-    back = (round(c + 40 * math.cos(math.radians(head_wind))), round(c - 40 * math.sin(math.radians(head_wind))))
+    codes_d[np.hypot(rr - (back[0] + 30 * hr), cc - (back[1] + 30 * hc)) < 12] = "NB"
     runs = {
         "a": ("a) flat, no wind", *run(codes, models, moist, (c, c), a.radius)),
         "b": (f"b) wind {a.wind:g} m/s from {a.wind_from:g}°", *run(codes, models, moist, back, a.radius,
@@ -90,7 +92,9 @@ def main() -> None:
         levels = np.arange(step, t_show + 1e-9, step)
         tm = np.where(np.isfinite(t) & (t / 60 <= t_show), t / 60, np.nan)
         im = ax.imshow(tm, extent=extent, origin="upper", cmap="inferno_r", vmin=0, vmax=t_show)
-        ax.contour(x, y, tm, levels=levels, colors="k", linewidths=0.6)
+        # black on the light (early) part of inferno_r, white on the dark (late) part
+        ax.contour(x, y, tm, levels=levels, colors=["k" if v < 0.55 * t_show else "w" for v in levels],
+                   linewidths=0.6)
         nb = ros == 0
         if nb.any():
             ax.imshow(np.where(nb, 1.0, np.nan), extent=extent, origin="upper", cmap="Blues", vmin=0, vmax=1.5)
