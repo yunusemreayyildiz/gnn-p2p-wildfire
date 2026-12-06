@@ -1,0 +1,201 @@
+"""Elliptical fire spread on a grid and fire arrival time by minimum travel time (Dijkstra).
+
+Chain (literature report, "1B'den 2B'ye"):
+  1. Per cell: head-fire rate of spread R_head, direction of maximum spread theta_max and effective wind
+     speed from Rothermel (fire_model/rothermel.py, `surface_fire_grid` below).
+  2. Length-to-breadth ratio LB from the effective wind (Anderson 1983, capped at 8 as in Behave) and
+     eccentricity e = sqrt(LB^2 - 1) / LB.
+  3. Rate of spread in any direction from the ignition point at the rear focus of the ellipse:
+         R(gamma) = R_head (1 - e) / (1 - e cos gamma),   gamma = azimuth - theta_max
+     (same as Behave's spread in a direction of interest; R(0) = R_head, R(pi) = R_back).
+  4. Grid graph: cells are nodes; edges go to every cell (dr, dc) with max(|dr|, |dc|) <= radius and
+     gcd(|dr|, |dc|) = 1 (radius 1: 8 neighbours, 2: 16, 3: 32, 4: 48). The travel time of a move of length d
+     along azimuth alpha sums the time spent in every cell the segment crosses:
+         dt = d * sum_q f_q / R_q(alpha),   f_q = fraction of the segment inside cell q
+     For orthogonal and diagonal moves this is the report's (d/2)/R_i + (d/2)/R_j.
+  5. Arrival time = shortest travel time from the ignition cells (Dijkstra), as in FlamMap MTT
+     (Finney 2002). Weather is constant during one call.
+
+Stencil bias. A grid path can only approximate a straight line, and the elliptical spread rate falls off
+quickly away from the head direction, so the head spreads too slowly when theta_max lies between stencil
+directions. The relative error grows roughly as 1 / (1 - e). Measured worst case over all wind directions
+(homogeneous fuel, point ignition; widths stay within 3 % with radius 4):
+
+    LB      radius 2 (16)   radius 3 (32)   radius 4 (48, default)
+    1.5        -8 %            -5 %            -2 %
+    2         -15 %            -9 %            -4 %
+    3         -28 %           -18 %            -9 %
+    4         -41 %           -29 %           -15 %
+
+There is no bias when theta_max is a stencil direction (e.g. wind along a grid axis).
+tests/test_spread.py pins these bounds.
+
+Grid convention: 2-D arrays, row 0 is the northern edge (north-up raster, as GeoTIFFs on the config.yaml
+grid); azimuths in degrees clockwise from north. Times in seconds, `inf` where the fire never arrives.
+
+Barriers: a cell burns only if R_head > 0 there. A move may not pass through a non-burnable cell, and where
+it passes exactly through a cell corner, at least one of the two other cells at that corner must burn.
+So a one-cell-wide line of non-burnable cells (road, river) stops the fire, also when it runs diagonally.
+"""
+from __future__ import annotations
+
+import math
+from fractions import Fraction
+from functools import lru_cache
+
+import numpy as np
+from scipy.sparse import coo_array
+from scipy.sparse.csgraph import dijkstra
+
+from .rothermel import FuelModel, Moisture, surface_fire
+
+LB_MAX = 8.0
+STENCIL_RADIUS = 4
+
+
+# --------------------------------------------------------------------------- ellipse
+def length_to_breadth(effective_wind_m_s, lb_max: float = LB_MAX):
+    """Anderson (1983) length-to-breadth ratio; effective midflame wind in m/s. LB = 1 without wind."""
+    u = np.asarray(effective_wind_m_s, dtype=float)
+    lb = 0.936 * np.exp(0.2566 * u) + 0.461 * np.exp(-0.1548 * u) - 0.397
+    return np.clip(lb, 1.0, lb_max)
+
+
+def eccentricity(lb):
+    lb = np.asarray(lb, dtype=float)
+    return np.sqrt(lb**2 - 1.0) / lb
+
+
+def ros_in_direction(ros_head, dir_max_deg, lb, azimuth_deg):
+    """Rate of spread from the ignition point (rear focus) towards `azimuth_deg`."""
+    e = eccentricity(lb)
+    gamma = np.radians(np.asarray(azimuth_deg, dtype=float) - np.asarray(dir_max_deg, dtype=float))
+    return np.asarray(ros_head, dtype=float) * (1.0 - e) / (1.0 - e * np.cos(gamma))
+
+
+# --------------------------------------------------------------------------- Rothermel on a grid
+def surface_fire_grid(fuel_codes, models: dict[str, FuelModel], moisture: Moisture, wind_m_s=0.0,
+                      wind_from_deg=0.0, slope_deg=0.0, aspect_deg=0.0, **kw):
+    """Rothermel head fire for a grid of fuel model codes. Codes not in `models` (e.g. "NB") do not burn.
+
+    Weather, terrain and moisture inputs are scalars or arrays of the grid shape.
+    Returns ros_m_s, dir_max_deg, lb (arrays of the grid shape; ros 0 and lb 1 where nothing burns).
+    """
+    codes = np.asarray(fuel_codes)
+    shape = codes.shape
+
+    def grid(v):
+        return np.broadcast_to(np.asarray(v, dtype=float), shape)
+
+    wind, wfrom, slope, aspect = grid(wind_m_s), grid(wind_from_deg), grid(slope_deg), grid(aspect_deg)
+    moist = [grid(v) for v in (moisture.dead_1h, moisture.dead_10h, moisture.dead_100h,
+                               moisture.live_herb, moisture.live_woody)]
+    ros = np.zeros(shape)
+    dir_max = np.zeros(shape)
+    u_eff = np.zeros(shape)
+    for code in np.unique(codes):
+        if code not in models:
+            continue
+        m = codes == code
+        s = surface_fire(models[code], Moisture(*(v[m] for v in moist)), wind[m], wfrom[m], slope[m],
+                         aspect[m], **kw)
+        ros[m], dir_max[m], u_eff[m] = s.ros_m_s, s.dir_max_deg, s.effective_wind_m_s
+    return ros, dir_max, length_to_breadth(u_eff)
+
+
+# --------------------------------------------------------------------------- stencil geometry
+def stencil(radius: int = STENCIL_RADIUS) -> list[tuple[int, int]]:
+    """Moves (d_row, d_col), d_row > 0 is south: all primitive offsets within the square of `radius`."""
+    if radius < 1:
+        raise ValueError("radius must be >= 1")
+    return [(dr, dc) for dr in range(-radius, radius + 1) for dc in range(-radius, radius + 1)
+            if (dr, dc) != (0, 0) and math.gcd(abs(dr), abs(dc)) == 1]
+
+
+@lru_cache(maxsize=None)
+def crossed_cells(dr: int, dc: int):
+    """Cells crossed by the segment from the centre of (0, 0) to the centre of (dr, dc).
+
+    Returns (cells, corners): cells = [(q_row, q_col, fraction of the segment inside)], start and end
+    cells included; corners = [((r1, c1), (r2, c2))] the two side cells where the segment passes exactly
+    through a cell corner. Exact rational arithmetic, so corners are found reliably.
+    """
+    row_t = {Fraction(2 * k + 1, 2 * abs(dr)) for k in range(abs(dr))}   # crossings of row boundaries
+    col_t = {Fraction(2 * k + 1, 2 * abs(dc)) for k in range(abs(dc))}
+    ts = sorted({Fraction(0), Fraction(1)} | row_t | col_t)
+    cells = []
+    for a, b in zip(ts[:-1], ts[1:]):
+        m = (a + b) / 2
+        cells.append((math.floor(m * dr + Fraction(1, 2)), math.floor(m * dc + Fraction(1, 2)), float(b - a)))
+    sr, sc = (dr > 0) - (dr < 0), (dc > 0) - (dc < 0)
+    corners = []
+    for t in sorted(row_t & col_t):
+        # cell just before the corner; the corner is at its (sr, sc) side, so t*dr - sr/2 is an integer
+        r0, c0 = int(t * dr - Fraction(sr, 2)), int(t * dc - Fraction(sc, 2))
+        corners.append(((r0 + sr, c0), (r0, c0 + sc)))
+    return cells, corners
+
+
+def _window(a, dr, dc, qr=0, qc=0):
+    """a[r + qr, c + qc] for every source cell (r, c) whose move (dr, dc) stays inside the grid."""
+    nr, nc = a.shape
+    rs, re = max(0, -dr), nr - max(0, dr)
+    cs, ce = max(0, -dc), nc - max(0, dc)
+    return a[rs + qr:re + qr, cs + qc:ce + qc]
+
+
+# --------------------------------------------------------------------------- travel-time graph
+def travel_time_graph(ros_head, dir_max_deg, lb, cell_size_m: float, radius: int = STENCIL_RADIUS):
+    """Sparse directed graph (n_cells x n_cells) of travel times in seconds between cells."""
+    ros_head = np.asarray(ros_head, dtype=float)
+    shape = ros_head.shape
+    dir_max = np.broadcast_to(np.asarray(dir_max_deg, dtype=float), shape)
+    lb = np.broadcast_to(np.asarray(lb, dtype=float), shape)
+    burnable = ros_head > 0
+    idx = np.arange(ros_head.size).reshape(shape)
+    rows, cols, data = [], [], []
+    for dr, dc in stencil(radius):
+        if abs(dr) >= shape[0] or abs(dc) >= shape[1]:
+            continue
+        cells, corners = crossed_cells(dr, dc)
+        azimuth = np.degrees(np.arctan2(dc, -dr))      # east = +col, north = -row
+        r_all = np.where(burnable, ros_in_direction(ros_head, dir_max, lb, azimuth), 1.0)
+        ok = np.ones(_window(idx, dr, dc).shape, dtype=bool)
+        slowness = np.zeros(ok.shape)
+        for qr, qc, f in cells:
+            ok &= _window(burnable, dr, dc, qr, qc)
+            slowness += f / _window(r_all, dr, dc, qr, qc)
+        for (ar, ac), (br, bc) in corners:
+            ok &= _window(burnable, dr, dc, ar, ac) | _window(burnable, dr, dc, br, bc)
+        rows.append(_window(idx, dr, dc)[ok])
+        cols.append(_window(idx, dr, dc, dr, dc)[ok])
+        data.append(cell_size_m * math.hypot(dr, dc) * slowness[ok])
+    n = ros_head.size
+    return coo_array((np.concatenate(data), (np.concatenate(rows), np.concatenate(cols))), shape=(n, n)).tocsr()
+
+
+def arrival_time(ros_head, dir_max_deg, lb, cell_size_m: float, ignition_cells, radius: int = STENCIL_RADIUS):
+    """Fire arrival time (s) in every cell; `inf` where the fire never arrives.
+
+    ignition_cells: list of (row, col), all ignited at t = 0. Ignition cells must be burnable.
+    """
+    ros_head = np.asarray(ros_head, dtype=float)
+    if ros_head.ndim != 2:
+        raise ValueError("ros_head must be a 2-D grid")
+    cells = [tuple(int(v) for v in c) for c in ignition_cells]
+    if not cells:
+        raise ValueError("no ignition cells")
+    for r, c in cells:
+        if not (0 <= r < ros_head.shape[0] and 0 <= c < ros_head.shape[1]):
+            raise ValueError(f"ignition cell {(r, c)} outside the grid {ros_head.shape}")
+        if not ros_head[r, c] > 0:
+            raise ValueError(f"ignition cell {(r, c)} does not burn (ros 0)")
+    g = travel_time_graph(ros_head, dir_max_deg, lb, cell_size_m, radius)
+    src = [r * ros_head.shape[1] + c for r, c in cells]
+    t = dijkstra(g, directed=True, indices=src, min_only=True)
+    return t.reshape(ros_head.shape)
+
+
+def cell_of(x: float, y: float, origin_x: float, origin_y: float, cell_size_m: float) -> tuple[int, int]:
+    """(row, col) of the cell containing map point (x, y); origin is the upper-left corner (config.yaml)."""
+    return int(np.floor((origin_y - y) / cell_size_m)), int(np.floor((x - origin_x) / cell_size_m))

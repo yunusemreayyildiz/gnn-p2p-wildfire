@@ -6,7 +6,6 @@
 geopandas>=1.0,<2           # 1.2.0  vector I/O and reprojection: fetch_data, make_burned_polygon, make_ref_raster, make_viirs_arrival, main.py
 shapely>=2.0,<3             # 2.2.0  geometry: same scripts + tests/test_burned_polygon.py, tests/test_viirs_arrival.py
 rasterio>=1.4,<2            # 1.5.2  raster I/O: fetch_data, make_burned_polygon, make_ref_raster, make_viirs_arrival
-scipy>=1.11                 # 1.16.3 make_burned_polygon (connected components, hole filling)
 h5py>=3.10                  # 3.16.0 make_seviri_frp (LSA SAF HDF5)
 requests>=2.31              # 2.32.5 fetch_data (FIRMS, Open-Meteo, WorldCover, ...)
 cdsapi>=0.7.2               # 0.7.7  fetch_data era5land / cerra (Copernicus CDS)

@@ -55,6 +55,12 @@ with zero errors. The rest of the team can then work on real fire-driven failure
 - Proposed implementation: travel time between cells on a **16-neighbour stencil**, arrival-time raster by
   Dijkstra (minimum travel time, as in FlamMap MTT). Fast, gives `t_arrival_s` directly, still a grid
   (cellular) model. An 8-neighbour stencil produces octagonal fire shapes.
+- **As built (`fire_model/spread.py`):** configurable stencil radius, default 4 (48 neighbours); a move's
+  travel time integrates over every cell it crosses. 16 neighbours turned out too coarse for elongated
+  ellipses: when the head direction falls between stencil directions, the head spreads too slowly, by up to
+  15 % at LB 2 and 41 % at LB 4. With 48 neighbours the worst case is 4 % at LB 2, 9 % at LB 3 and 15 % at
+  LB 4 (table in the `spread.py` docstring). Full 755 x 723 grid: about 5 s. If high LB matters, the
+  alternative is an anisotropic eikonal solver (ordered upwind / level set) instead of grid Dijkstra.
 
 **Tests (the most valuable part of this phase)**
 
@@ -134,7 +140,7 @@ Crown fire, suppression, hourly moisture, OGM fuel data, NDMI live fuel moisture
 |---|---|---|---|
 | 1 | Skeleton, config, branch | 0 | in progress: `config.yaml` (30 m grid, `EPSG:32635`, reference, ignition) and `fire_model/` exist; no model modules yet |
 | 2 | Scott & Burgan table + Rothermel ROS + reference tests | 1 | done: `fuel_models.yaml` (8 models, SI) + `rothermel.py` (vectorised, SI); ROS, flame length and direction within 0.01 % of pyrothermel, intensity within 0.1 % (`tests/test_rothermel.py`) |
-| 3 | Elliptical spread + 16-neighbour Dijkstra + shape tests | 1 | todo |
+| 3 | Elliptical spread + 16-neighbour Dijkstra + shape tests | 1 | done: `spread.py` (48-neighbour default, see phase 1 note) + `tests/test_spread.py` (circle, ellipse, slope, barriers, causality, bias bounds, Behave direction-of-interest); quick-look plot todo (no matplotlib in requirements) |
 | 4 | DEM, CORINE lookup, ERA5-Land wind, fixed moisture on one grid | 2 | in progress: DEM, WorldCover and ERA5-Land downloaded (`fetch_data.py`), ERA5-Land processed (`make_era5land_weather.py`); CORINE not downloaded yet (CLMS login); slope/aspect, fuel lookup and common grid todo |
 | 5 | Marmaris arrival-time GeoTIFF | 2 | todo |
 | 6 | Deployment generator + `nodes` export | 3 | mock only: `make_mock_fire_trace.py` generates synthetic nodes |
