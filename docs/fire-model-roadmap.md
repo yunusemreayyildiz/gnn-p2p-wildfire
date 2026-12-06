@@ -133,7 +133,7 @@ Crown fire, suppression, hourly moisture, OGM fuel data, NDMI live fuel moisture
 | # | Task | Phase | Status |
 |---|---|---|---|
 | 1 | Skeleton, config, branch | 0 | in progress: `config.yaml` (30 m grid, `EPSG:32635`, reference, ignition) and `fire_model/` exist; no model modules yet |
-| 2 | Scott & Burgan table + Rothermel ROS + reference tests | 1 | in progress: table done (8 models, SI, GTR-153 + pyrothermel tests); `rothermel.py` todo |
+| 2 | Scott & Burgan table + Rothermel ROS + reference tests | 1 | done: `fuel_models.yaml` (8 models, SI) + `rothermel.py` (vectorised, SI); ROS, flame length and direction within 0.01 % of pyrothermel, intensity within 0.1 % (`tests/test_rothermel.py`) |
 | 3 | Elliptical spread + 16-neighbour Dijkstra + shape tests | 1 | todo |
 | 4 | DEM, CORINE lookup, ERA5-Land wind, fixed moisture on one grid | 2 | in progress: DEM, WorldCover and ERA5-Land downloaded (`fetch_data.py`), ERA5-Land processed (`make_era5land_weather.py`); CORINE not downloaded yet (CLMS login); slope/aspect, fuel lookup and common grid todo |
 | 5 | Marmaris arrival-time GeoTIFF | 2 | todo |
