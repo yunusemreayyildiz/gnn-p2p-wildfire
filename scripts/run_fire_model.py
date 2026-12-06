@@ -6,9 +6,11 @@ Uncalibrated, constant weather (fire-model-roadmap.md, phase 2). Settings: confi
 Outputs (config `fire_model.output`, default data/processed/fire_model/):
   inputs_30m.tif     band 1 elevation (m), 2 slope (deg), 3 aspect (deg, downslope), 4 land-cover class
   fuel_30m.tif       fuel model number (Scott & Burgan, e.g. 165 = TU5; 0 = non-burnable)
-  spread_30m.tif     band 1 head ROS (m/min), 2 direction of max spread (deg), 3 length-to-breadth ratio
-  arrival_30m.tif    arrival time (s from ignition), NaN = never reached
-  quicklook.png      arrival time (h) with the reference burned-area outline and the nodes
+  spread_30m.tif     band 1 head ROS (m/min), 2 direction of max spread (deg), 3 length-to-breadth ratio (wind at t0)
+  arrival_<weather>_30m.tif   arrival time (s from ignition), NaN = never reached
+  quicklook_<weather>.png     arrival time (h) with the reference burned-area outline and the nodes
+Weather (--weather or config `fire_model.weather`): constant = 10 m wind at t0; hourly = ERA5-Land wind at the
+ignition point, one value per hour (fire_model/spread.py, arrival_time_unsteady), run to `t_end_h`.
 Dataset (out_dir argument, default config `fire_model.export.out`): nodes/<deployment_id>.csv,
 fire_trace.parquet (failure_model fire and matched random) and fire_run.json (code commit, settings) from
 fire_model/export.py, then checked with validate_dataset.py --fire-only (exit 1 on errors). --no-export skips it.
@@ -36,7 +38,7 @@ from fire_model.inputs import (Grid, majority_to_grid, map_fuel, read_fuel_looku
 from fire_model.rothermel import Moisture, load_fuel_models  # noqa: E402
 from fire_model.export import (Deployment, deploy_nodes, fire_rows, flame_length_at_arrival,  # noqa: E402
                                random_rows, validate_fire_only, write_dataset)
-from fire_model.spread import arrival_time, surface_fire_grid  # noqa: E402
+from fire_model.spread import arrival_time, arrival_time_unsteady, surface_fire_grid  # noqa: E402
 
 
 def write_tif(path: Path, grid: Grid, bands: list[np.ndarray], nodata=None, **tags) -> None:
@@ -80,6 +82,7 @@ def main() -> None:
     ap.add_argument("--radius", type=int, help="stencil radius (default: config)")
     ap.add_argument("--rebuild", action="store_true", help="re-warp DEM and land cover")
     ap.add_argument("--no-export", action="store_true", help="skip nodes / fire_trace")
+    ap.add_argument("--weather", choices=["constant", "hourly"], help="wind (default: config fire_model.weather)")
     a = ap.parse_args()
 
     cfg = yaml.safe_load(a.config.read_text(encoding="utf-8"))
@@ -101,18 +104,23 @@ def main() -> None:
                          for c in np.unique(codes)})
 
     waf = a.waf if a.waf is not None else float(fm["wind_adjustment_factor"])
-    ws10, wd10 = wind_at(ROOT / fm["wind_source"], 0.0)
+    weather = a.weather or fm.get("weather", "constant")
+    wind_csv = ROOT / fm["wind_source"]
+    ws10, wd10 = wind_at(wind_csv, 0.0)
     dead, live = a.moisture or fm["moisture_scenario"]
     moisture = Moisture.scott_burgan(dead, live)
     print(f"wind at t0: {ws10:.2f} m/s (10 m) from {wd10:.0f}°, WAF {waf} -> midflame {waf * ws10:.2f} m/s; "
-          f"moisture D{dead}L{live}")
+          f"moisture D{dead}L{live}; weather {weather}")
 
-    ros, dmax, lb, heat = surface_fire_grid(codes, models, moisture, wind_m_s=waf * ws10, wind_from_deg=wd10,
-                                            slope_deg=slope, aspect_deg=aspect, with_heat=True)
+    def fields_for(speed10, dir_from):
+        return surface_fire_grid(codes, models, moisture, wind_m_s=waf * speed10, wind_from_deg=dir_from,
+                                 slope_deg=slope, aspect_deg=aspect, with_heat=True)
+
+    ros, dmax, lb, heat = fields_for(ws10, wd10)
     write_tif(out / "spread_30m.tif", grid, [(ros * 60).astype("float32"), dmax.astype("float32"),
-                                             lb.astype("float32")])
+                                             lb.astype("float32")], weather="wind at t0")
     burn = ros > 0
-    print(f"head ROS (m/min) on burnable cells: median {np.median(ros[burn]) * 60:.1f}, "
+    print(f"head ROS (m/min) at t0 on burnable cells: median {np.median(ros[burn]) * 60:.1f}, "
           f"p90 {np.percentile(ros[burn], 90) * 60:.1f}; LB median {np.median(lb[burn]):.2f}")
 
     ip = cfg["ignition"]["point"]
@@ -120,28 +128,58 @@ def main() -> None:
     if not burn[ign]:
         raise SystemExit(f"ignition cell {ign} is not burnable (land cover {lc[ign]}, fuel {codes[ign]})")
     radius = a.radius or int(fm["stencil_radius"])
-    t, pred = arrival_time(ros, dmax, lb, grid.cell_size_m, [ign], radius, return_predecessors=True)
-    write_tif(out / "arrival_30m.tif", grid, [np.where(np.isfinite(t), t, np.nan).astype("float32")],
+    import time
+    tic = time.perf_counter()
+    if weather == "constant":
+        t, pred = arrival_time(ros, dmax, lb, grid.cell_size_m, [ign], radius, return_predecessors=True)
+        flame = flame_length_at_arrival(ros, dmax, lb, heat, pred)
+        wind_desc = f"constant, {ws10:.2f} m/s from {wd10:.0f} (value at t0)"
+    elif weather == "hourly":
+        t_end = float(fm.get("t_end_h", 168)) * 3600.0
+        breaks, winds = hourly_wind(wind_csv, t_end)
+        flame = np.full(grid.shape, np.nan)
+
+        def record(i, new, f, pred_now):
+            r, dm, l_, h = f
+            flame[new] = flame_length_at_arrival(r, dm, l_, h, pred_now)[new]
+
+        t, pred, _ = arrival_time_unsteady(lambda i: fields_for(*winds[i]), breaks, t_end, grid.cell_size_m, [ign],
+                                           radius, on_step=record)
+        wind_desc = f"hourly ERA5-Land at the ignition point, {len(breaks)} steps to {t_end / 3600:g} h"
+    else:
+        raise SystemExit(f"weather must be constant or hourly, not {weather!r}")
+    print(f"spread ({weather}): {time.perf_counter() - tic:.1f} s")
+    arrival_path = out / f"arrival_{weather}_30m.tif"
+    write_tif(arrival_path, grid, [np.where(np.isfinite(t), t, np.nan).astype("float32")],
               nodata=float("nan"), t0_utc=cfg["ignition"]["t0_utc"], ignition_cell=ign, waf=waf,
-              moisture=f"D{dead}L{live}", wind_10m=f"{ws10:.2f} m/s from {wd10:.0f}", stencil_radius=radius,
-              fuel_lookup=lookup_path.name, status="v0, uncalibrated, constant weather")
-    print(f"arrival: -> {(out / 'arrival_30m.tif').relative_to(ROOT)}")
+              moisture=f"D{dead}L{live}", wind_10m=wind_desc, stencil_radius=radius,
+              fuel_lookup=lookup_path.name, status=f"v0, uncalibrated, {weather} weather")
+    print(f"arrival: -> {arrival_path.relative_to(ROOT)}")
 
     ref, t_eq = reference_preview(cfg, grid, t)
     nodes, failed, n_err = None, None, 0
     if not a.no_export:
-        settings = dict(wind_10m_m_s=round(ws10, 3), wind_from_deg=round(wd10, 1), wind_adjustment_factor=waf,
-                        moisture_scenario=f"D{dead}L{live}", fuel_lookup=lookup_path.name, stencil_radius=radius,
-                        ignition_cell=list(ign), weather="constant, value at t0")
+        settings = dict(wind_adjustment_factor=waf, moisture_scenario=f"D{dead}L{live}", fuel_lookup=lookup_path.name,
+                        stencil_radius=radius, ignition_cell=list(ign), weather=wind_desc)
         ds = a.out_dir if a.out_dir else ROOT / fm["export"]["out"]
-        nodes, failed = export(cfg, grid, t, pred, ros, dmax, lb, heat, elev, codes, ign, t_eq, ds, settings)
+        nodes, failed = export(cfg, grid, t, flame, elev, codes, t_eq, ds, settings)
         n_err = validate_fire_only(ds)
-    quicklook(grid, t, ign, ref, nodes, failed, out)
+    quicklook(grid, t, ign, ref, nodes, failed, out / f"quicklook_{weather}.png", weather)
     if n_err:
         raise SystemExit(f"dataset {ds} has {n_err} validation error(s)")
 
 
-def export(cfg, grid, t, pred, ros, dmax, lb, heat, elev, codes, ign, t_eq, ds: Path, settings: dict):
+def hourly_wind(csv_path: Path, t_end_s: float):
+    """Interval starts (0, then every ERA5-Land hour after t0) and 10 m wind (speed, from) at each midpoint."""
+    import pandas as pd
+
+    hours = pd.read_csv(csv_path)["t_s"].to_numpy(dtype=float)
+    breaks = [0.0] + [float(h) for h in hours if 0.0 < h < t_end_s]
+    ends = breaks[1:] + [t_end_s]
+    return breaks, [wind_at(csv_path, (b + e) / 2) for b, e in zip(breaks, ends)]
+
+
+def export(cfg, grid, t, flame, elev, codes, t_eq, ds: Path, settings: dict):
     ex = cfg["fire_model"]["export"]
     d = ex["deployment"]
     if d.get("box"):
@@ -163,7 +201,6 @@ def export(cfg, grid, t, pred, ros, dmax, lb, heat, elev, codes, ign, t_eq, ds: 
         duration = t_eq
     else:
         duration = float(ex["duration"])
-    flame = flame_length_at_arrival(ros, dmax, lb, heat, pred)
     fire = fire_rows(nodes, grid, ex["fire_id"], t, flame, duration, float(ex.get("fail_margin_s", 0)))
     rows = fire + random_rows(fire, int(ex.get("random_seed", 0)))
     info = dict(
@@ -213,7 +250,7 @@ def reference_preview(cfg: dict, grid: Grid, t: np.ndarray):
     return ref, (float(t_eq) if t_eq is not None else None)
 
 
-def quicklook(grid: Grid, t: np.ndarray, ign, ref, nodes, failed, out: Path) -> None:
+def quicklook(grid: Grid, t: np.ndarray, ign, ref, nodes, failed, png: Path, weather: str) -> None:
 
     import matplotlib
     matplotlib.use("Agg")
@@ -239,11 +276,11 @@ def quicklook(grid: Grid, t: np.ndarray, ign, ref, nodes, failed, out: Path) -> 
         ax.legend(loc="lower left", fontsize=8)
     ax.set_xlabel("UTM 35N easting (km)")
     ax.set_ylabel("northing (km)")
-    ax.set_title("Marmaris 2021, v0 (uncalibrated, constant weather): arrival time (h)\n"
+    ax.set_title(f"Marmaris 2021, v0 (uncalibrated, {weather} weather): arrival time (h)\n"
                  "black: 1, 3, 6, 12, 24, 48 h; cyan: reference burned area (own Sentinel-2 dNBR)")
     fig.colorbar(im, ax=ax, shrink=0.7, label="arrival time (h)")
-    fig.savefig(out / "quicklook.png", dpi=110)
-    print(f"quick-look: -> {(out / 'quicklook.png').relative_to(ROOT)}")
+    fig.savefig(png, dpi=110)
+    print(f"quick-look: -> {png.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

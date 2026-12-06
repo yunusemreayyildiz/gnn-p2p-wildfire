@@ -167,6 +167,16 @@ Also:
 
 **Done when:** a one-page "v0 validation" note exists. A poor score is acceptable; it is the calibration baseline.
 
+**As built (2026-12-06).** Note: [`fire-model-v0-validation.md`](fire-model-v0-validation.md).
+
+- `scripts/evaluate_fire_model.py` computes the metrics; `tests/test_evaluate_fire_model.py` tests it.
+- Hourly wind: `run_fire_model.py --weather hourly` (config `fire_model.weather`, `t_end_h`).
+  It uses `spread.arrival_time_unsteady`: one Dijkstra per hour on a window around the front. A move under way
+  at an hour boundary keeps its progress. With constant fields the result equals `arrival_time`
+  (`tests/test_spread.py`). A 168 h run takes about 8 min.
+- Result in one line: about 3–4 times too slow in the first 15 h, and no end to the spread.
+  Hourly wind halves the arrival bias (+21 h → +12 h).
+
 ## Out of scope for v0
 
 Crown fire, suppression, hourly moisture, OGM fuel data, NDMI live fuel moisture, calibration.
@@ -193,4 +203,4 @@ Crown fire, suppression, hourly moisture, OGM fuel data, NDMI live fuel moisture
 | 8 | Validator option A or B agreed and implemented | 4 | option A implemented: `--fire-only` (PR `feat/validator-fire-only`, team review pending) |
 | 9 | `run_fire_model.py` + CI job | 4 | done: one command writes and validates the dataset; CI validates a synthetic dataset |
 | 10 | Hand over `data_fire_v0/` | 4 | ready in `data/processed/data_fire_v0/`; hand over after the validator PR is merged |
-| 11 | v0 validation note (IoU, arrival error, ROS check) | 5 | references ready: own dNBR burned polygon + 30 m reference raster, VIIRS arrival intervals, SEVIRI FRP; note todo |
+| 11 | v0 validation note (IoU, arrival error, ROS check) | 5 | done: `docs/fire-model-v0-validation.md` + `scripts/evaluate_fire_model.py`; hourly wind added |

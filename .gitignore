@@ -10,3 +10,6 @@ __pycache__/
 
 # editor settings (machine-specific paths)
 .vscode/
+
+#claude code (personal settings and agents)
+.claude/

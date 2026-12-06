@@ -37,6 +37,8 @@ fire_model:
   wind_source: data/processed/era5land/ignition_point.csv   # 10 m wind at the ignition point, value at t0
   wind_adjustment_factor: 0.4    # 10 m -> midflame; provisional, open question (literature report, "Birim kuralları")
   stencil_radius: 4              # 48 neighbours (fire_model/spread.py)
+  weather: constant              # constant (wind at t0) or hourly (ERA5-Land at the ignition point)
+  t_end_h: 168                   # hourly runs: simulated time (last VIIRS overpass ~158 h)
   output: data/processed/fire_model
   export:
     # Phase 3 (fire_model/export.py): nodes/<deployment_id>.csv and fire_trace.parquet

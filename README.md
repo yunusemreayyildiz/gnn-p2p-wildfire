@@ -56,10 +56,11 @@ scripts/validate_dataset.py       Dataset validator (schema, keys, leakage, cons
 scripts/make_mock_dataset.py      Tiny mock dataset for end-to-end tests
 scripts/make_mock_fire_trace.py   Mock fire_trace (analytic ellipse, not Rothermel); fixes the output contract
 scripts/make_synthetic_fire_dataset.py  Synthetic world through the real fire model -> nodes + fire_trace (CI)
+scripts/evaluate_fire_model.py    Fire-model validation against dNBR and VIIRS (docs/fire-model-v0-validation.md)
 scripts/fetch_data.py             Raw data downloads (FIRMS, SEVIRI, ERA5-Land, DEM, Sentinel-2, WorldCover, ...)
 scripts/make_*.py                 Processing: burned polygon, reference raster, VIIRS arrival, SEVIRI FRP, ERA5-Land
 main.py                           Holes in the reference burned polygon and fill variants
-docs/                             Data sources, fire-model roadmap, literature report (Turkish)
+docs/                             Data sources, fire-model roadmap, v0 validation note, literature report (Turkish)
 tests/                            Schema, validator, data-pipeline and fuel-model tests
 .github/workflows/ci.yml          CI: generated files up to date + tests
 
@@ -109,6 +110,8 @@ python scripts/make_era5land_weather.py     # hourly weather on the ERA5-Land gr
 python scripts/run_synthetic_spread.py     # fire model check: arrival-time quick-look on synthetic worlds
 python scripts/run_fire_model.py           # Marmaris v0: inputs -> arrival time -> data/processed/data_fire_v0 (validated)
 python scripts/make_synthetic_fire_dataset.py out   # tiny synthetic fire dataset (CI)
+python scripts/run_fire_model.py --weather hourly --no-export   # hourly ERA5-Land wind (~8 min)
+python scripts/evaluate_fire_model.py      # v0 validation: IoU, VIIRS arrival error, ROS check
 ```
 
 ## Data

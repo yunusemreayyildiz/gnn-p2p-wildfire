@@ -205,3 +205,55 @@ def test_cell_of_uses_the_upper_left_origin():
     # config.yaml grid: origin (597030, 4081800), 30 m
     assert cell_of(597030.0 + 15, 4081800.0 - 15, 597030.0, 4081800.0, 30.0) == (0, 0)
     assert cell_of(608670.0, 4076660.0, 597030.0, 4081800.0, 30.0) == (171, 388)
+
+
+# --------------------------------------------------------------------------- unsteady weather
+def _world(n=81):
+    rng = np.random.default_rng(5)
+    ros = rng.uniform(0.02, 0.2, (n, n))
+    ros[20:60, 50] = 0.0                                   # wall with open ends
+    ros[30:34, 20:24] = 0.0                                # lake
+    dmax = np.full((n, n), 60.0)
+    lb = rng.uniform(1.0, 3.0, (n, n))
+    return ros, dmax, lb
+
+
+@pytest.mark.parametrize("breaks", [[0.0], [0.0, 600.0, 1800.0, 3600.0], list(np.arange(0.0, 20000.0, 450.0))])
+def test_unsteady_with_constant_fields_equals_arrival_time(breaks):
+    from fire_model.spread import arrival_time_unsteady
+    ros, dmax, lb = _world()
+    ign = [(40, 10), (70, 70)]
+    ref, ref_pred = arrival_time(ros, dmax, lb, 30.0, ign, 3, return_predecessors=True)
+    t_end = float(np.nanmax(np.where(np.isfinite(ref), ref, np.nan))) + 1.0
+    t, pred, interval = arrival_time_unsteady(lambda i: (ros, dmax, lb), breaks, t_end, 30.0, ign, 3)
+    assert np.allclose(np.where(np.isfinite(ref), ref, -1), np.where(np.isfinite(t), t, -1), rtol=1e-9, atol=1e-6)
+    reached = np.isfinite(t) & (pred >= 0)
+    assert (t.ravel()[pred[reached]] <= t[reached]).all()            # predecessors burned earlier
+    assert ((interval >= 0) == np.isfinite(t)).all()
+    b = np.asarray(breaks)
+    ok = np.isfinite(t)
+    assert (b[interval[ok]] <= t[ok] + 1e-9).all()                   # ignited inside its interval
+
+
+def test_unsteady_cuts_at_t_end_and_follows_the_wind():
+    from fire_model.spread import arrival_time_unsteady
+    n = 61
+    ros = np.full((n, n), 0.1)
+    lb = np.full((n, n), 3.0)
+    east, north = np.full((n, n), 90.0), np.full((n, n), 0.0)
+    fields = lambda i: (ros, east if i == 0 else north, lb)       # head east for 1 h, then north
+    t, pred, interval = arrival_time_unsteady(fields, [0.0, 3600.0], 7200.0, 30.0, [(30, 30)], 4)
+    assert np.isfinite(t).any() and (t[np.isfinite(t)] <= 7200.0).all()
+    c = 30
+    east_reach = np.isfinite(t[c, c + 1:]).sum()          # head east for 1 h: 0.1 m/s * 3600 s = 12 cells
+    north_reach = np.isfinite(t[:c, c]).sum()             # ~0 in hour 1 (flank, LB 3), then head north for 1 h
+    assert 11 <= east_reach <= 13 and 11 <= north_reach <= 13
+    # the second hour's wind is not applied retroactively: a steady north wind from t = 0 reaches twice as far
+    steady = arrival_time(ros, north, lb, 30.0, [(30, 30)], 4)
+    assert np.isfinite(np.where(steady <= 7200, steady, np.inf)[:c, c]).sum() >= 2 * north_reach - 2
+    # 12 cells north: hour 1 at the flank rate (progress carried over), the rest at the head rate
+    flank = float(ros_in_direction(0.1, 90.0, 3.0, 0.0)) * 3600.0
+    assert t[c - 12, c] == pytest.approx(3600.0 + (12 * 30.0 - flank) / 0.1, abs=30.0)
+    assert (interval[np.isfinite(t)] <= 1).all() and (interval[c, c + 1:][np.isfinite(t[c, c + 1:])] == 0).all()
+    with pytest.raises(ValueError):
+        arrival_time_unsteady(fields, [10.0, 20.0], 100.0, 30.0, [(30, 30)])

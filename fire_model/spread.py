@@ -14,7 +14,11 @@ Chain (literature report, "1B'den 2B'ye"):
          dt = d * sum_q f_q / R_q(alpha),   f_q = fraction of the segment inside cell q
      For orthogonal and diagonal moves this is the report's (d/2)/R_i + (d/2)/R_j.
   5. Arrival time = shortest travel time from the ignition cells (Dijkstra), as in FlamMap MTT
-     (Finney 2002). Weather is constant during one call.
+     (Finney 2002). Weather is constant during one call of `arrival_time`.
+  6. Changing weather (`arrival_time_unsteady`): piecewise-constant fields, one Dijkstra per interval
+     [t_i, t_i+1) on a window around the burning front. A move under way at an interval boundary keeps the
+     fraction already covered and finishes at the new interval's speed (time-dependent minimum travel time);
+     with constant fields the result equals `arrival_time`.
 
 Stencil bias. A grid path can only approximate a straight line, and the elliptical spread rate falls off
 quickly away from the head direction, so the head spreads too slowly when theta_max lies between stencil
@@ -205,6 +209,122 @@ def arrival_time(ros_head, dir_max_deg, lb, cell_size_m: float, ignition_cells, 
     t, pred, _ = dijkstra(g, directed=True, indices=src, min_only=True, return_predecessors=True)
     pred = np.where(pred < 0, -1, pred)
     return t.reshape(ros_head.shape), pred.reshape(ros_head.shape)
+
+
+def arrival_time_unsteady(fields, breaks_s, t_end_s: float, cell_size_m: float, ignition_cells,
+                          radius: int = STENCIL_RADIUS, on_step=None):
+    """Arrival time (s) and predecessors under piecewise-constant weather.
+
+    fields(i) -> (ros_head, dir_max_deg, lb, ...) valid on [breaks_s[i], breaks_s[i + 1]) (the last interval
+    runs to t_end_s); extra tuple elements (e.g. heat per area) are passed on to on_step. breaks_s[0] must be 0.
+    on_step(i, new_cells_mask, fields_tuple, pred) is called after each interval, e.g. to record flame lengths.
+    Returns (t, pred, interval): arrival time (inf beyond t_end_s), predecessor flat index (-1 for ignition
+    and unreached cells), index of the interval in which each cell ignited (-1 unreached).
+
+    Each move from a burned cell b to an unburned cell c keeps its progress p (fraction of the move done).
+    During an interval of length dt the move advances by dt / w, with w its travel time under that
+    interval's fields; it completes at start + (1 - p) * w. With constant fields this is exactly the
+    Dijkstra minimum travel time (t_b + w), however the time axis is split.
+    """
+    from scipy.ndimage import binary_dilation
+
+    breaks = [float(b) for b in breaks_s]
+    if not breaks or breaks[0] != 0 or any(b1 <= b0 for b0, b1 in zip(breaks, breaks[1:])):
+        raise ValueError("breaks_s must start at 0 and increase")
+    first = fields(0)
+    shape = np.asarray(first[0]).shape
+    nr, nc = shape
+    cells = [tuple(int(v) for v in c) for c in ignition_cells]
+    if not cells:
+        raise ValueError("no ignition cells")
+    t = np.full(shape, np.inf)
+    pred = np.full(shape, -1, dtype=np.int64)
+    interval = np.full(shape, -1, dtype=np.int16)
+    for r, c in cells:
+        if not (0 <= r < nr and 0 <= c < nc) or not np.asarray(first[0])[r, c] > 0:
+            raise ValueError(f"ignition cell {(r, c)} outside the grid or not burnable")
+        t[r, c] = 0.0
+        interval[r, c] = 0
+    window = np.ones((2 * radius + 1, 2 * radius + 1), dtype=bool)
+    prog_keys = np.zeros(0, dtype=np.int64)        # sorted keys b * size + c of moves in progress
+    prog_vals = np.zeros(0)
+    size = nr * nc
+
+    for i, start in enumerate(breaks):
+        if start >= t_end_s:
+            break
+        end = min(breaks[i + 1] if i + 1 < len(breaks) else t_end_s, t_end_s)
+        f = first if i == 0 else fields(i)
+        ros, dmax, lb = (np.broadcast_to(np.asarray(v, dtype=float), shape) for v in f[:3])
+        burned = np.isfinite(t)
+        front = burned & binary_dilation(~burned & (ros > 0), structure=window)
+        if not front.any():
+            if on_step is not None:
+                on_step(i, np.zeros(shape, dtype=bool), f, pred)
+            continue
+        fr, fc = np.nonzero(front)
+        reach = int(np.ceil((end - start) * ros.max() / cell_size_m)) + radius     # cells reachable by `end`
+        r0, r1 = max(0, int(fr.min()) - reach), min(nr, int(fr.max()) + reach + 1)
+        c0, c1 = max(0, int(fc.min()) - reach), min(nc, int(fc.max()) + reach + 1)
+        sub = (slice(r0, r1), slice(c0, c1))
+        wr, wc = r1 - r0, c1 - c0
+        n = wr * wc
+        g = travel_time_graph(ros[sub], dmax[sub], lb[sub], cell_size_m, radius).tocoo()
+        b_sub = burned[sub].ravel()
+        gl = lambda k: (r0 + k // wc) * nc + (c0 + k % wc)                      # window -> global flat index
+
+        # moves from burned cells: complete at start + (1 - p) * w  (p = progress so far, 0 for new moves)
+        out_b = b_sub[g.row] & ~b_sub[g.col]
+        keys = gl(g.row[out_b]).astype(np.int64) * size + gl(g.col[out_b])
+        w = g.data[out_b]
+        p = _lookup(prog_keys, prog_vals, keys)
+        cand = (1.0 - p) * w                                                     # relative to start
+        tgt = g.col[out_b]
+        best = np.full(n, np.inf)
+        np.minimum.at(best, tgt, cand)
+        is_best = cand <= best[tgt]
+        best_src = np.full(n, -1, dtype=np.int64)
+        best_src[tgt[is_best]] = gl(g.row[out_b][is_best])
+        has = np.isfinite(best)
+
+        # Dijkstra over unburned cells, fed by a super source n
+        inner = ~b_sub[g.row] & ~b_sub[g.col]
+        tg = np.nonzero(has)[0]
+        G = coo_array((np.concatenate([g.data[inner], best[tg]]),
+                       (np.concatenate([g.row[inner], np.full(len(tg), n)]), np.concatenate([g.col[inner], tg]))),
+                      shape=(n + 1, n + 1)).tocsr()
+        d, pp = dijkstra(G, directed=True, indices=n, limit=end - start, return_predecessors=True)
+        tt = start + d[:n]
+        new = ~b_sub & (tt <= end)
+        pg = np.where(pp[:n] == n, best_src, np.where(pp[:n] >= 0, gl(np.maximum(pp[:n], 0)), -1))
+        t_sub, pred_sub, int_sub = t[sub], pred[sub], interval[sub]               # views
+        nr_, nc_ = np.divmod(np.nonzero(new)[0], wc)
+        t_sub[nr_, nc_] = tt[new]
+        pred_sub[nr_, nc_] = pg[new]
+        int_sub[nr_, nc_] = i
+
+        # progress of moves still under way at `end`: from cells burned now to cells still unburned
+        now = b_sub | new
+        t_now = t_sub.ravel()
+        live = now[g.row] & ~now[g.col]
+        keys = gl(g.row[live]).astype(np.int64) * size + gl(g.col[live])
+        p0 = _lookup(prog_keys, prog_vals, keys)
+        p = p0 + (end - np.maximum(start, t_now[g.row[live]])) / g.data[live]
+        order = np.argsort(keys)
+        prog_keys, prog_vals = keys[order], np.minimum(p[order], 1.0)
+        if on_step is not None:
+            full = np.zeros(shape, dtype=bool)
+            full[sub] = new.reshape(wr, wc)
+            on_step(i, full, f, pred)
+    return t, pred, interval
+
+
+def _lookup(keys_sorted: np.ndarray, vals: np.ndarray, keys: np.ndarray) -> np.ndarray:
+    """vals for keys found in keys_sorted, 0 elsewhere."""
+    if len(keys_sorted) == 0:
+        return np.zeros(len(keys))
+    pos = np.clip(np.searchsorted(keys_sorted, keys), 0, len(keys_sorted) - 1)
+    return np.where(keys_sorted[pos] == keys, vals[pos], 0.0)
 
 
 def cell_of(x: float, y: float, origin_x: float, origin_y: float, cell_size_m: float) -> tuple[int, int]:
