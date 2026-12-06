@@ -1,7 +1,7 @@
 # Fire-Aware Sensor Network Resilience Testbed
 Routing resilience and early link-failure prediction with GNNs in wildfire-affected sensor networks: a simulation study for a pilot region in Mugla, Turkiye.
 
-> **Status:** early development. Interface schemas, mock data and the fire-model data pipeline for Marmaris 2021 (downloads, validation references, ignition estimate, Scott & Burgan fuel table) are in place; the Rothermel and spread code is next (see [`docs/fire-model-roadmap.md`](docs/fire-model-roadmap.md)). Interfaces and schemas may change until `v0.1-schema` is tagged and the open decisions below are closed.
+> **Status:** early development. Interface schemas, mock data and the fire-model data pipeline for Marmaris 2021 (downloads, validation references, ignition estimate, Scott & Burgan fuel table) are in place; a first uncalibrated Rothermel run writes real `nodes` and `fire_trace` tables; passing the full validator and calibration are next (see [`docs/fire-model-roadmap.md`](docs/fire-model-roadmap.md)). Interfaces and schemas may change until `v0.1-schema` is tagged and the open decisions below are closed.
 
 ## Overview
 
@@ -50,6 +50,7 @@ fire_model/fuel_models.yaml       Scott & Burgan fuel models in SI units (8 mode
 fire_model/rothermel.py           Rothermel surface spread (vectorised, SI), checked against pyrothermel
 fire_model/spread.py              Elliptical spread + minimum-travel-time arrival grid (Dijkstra)
 fire_model/inputs.py              Grid, DEM slope/aspect, land cover -> fuel lookup, wind at ignition
+fire_model/export.py              Seeded node deployment; arrival grid -> nodes / fire_trace (fire + matched random)
 scripts/gen_schemas.py            YAML -> PyArrow + Pydantic generator (--check for CI)
 scripts/validate_dataset.py       Dataset validator (schema, keys, leakage, consistency)
 scripts/make_mock_dataset.py      Tiny mock dataset for end-to-end tests
@@ -62,7 +63,6 @@ tests/                            Schema, validator, data-pipeline and fuel-mode
 .github/workflows/ci.yml          CI: generated files up to date + tests
 
 # planned
-fire_model/export.py              fire_trace / nodes export
 network_model/                    OMNeT++ / SimPy network model
 ml/                               Baselines and GNN experiments
 docs/adr/                         Architecture decision records
@@ -106,7 +106,7 @@ python scripts/make_viirs_arrival.py        # interval-censored arrival times fr
 python scripts/make_seviri_frp.py           # 15 min FRP time series (ignition time)
 python scripts/make_era5land_weather.py     # hourly weather on the ERA5-Land grid
 python scripts/run_synthetic_spread.py     # fire model check: arrival-time quick-look on synthetic worlds
-python scripts/run_fire_model.py           # Marmaris v0 run: inputs on the grid -> arrival-time GeoTIFF
+python scripts/run_fire_model.py           # Marmaris v0 run: inputs -> arrival-time GeoTIFF -> nodes + fire_trace
 ```
 
 ## Data

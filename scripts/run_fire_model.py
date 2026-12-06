@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Marmaris 2021 v0 fire run: inputs on the config.yaml grid -> Rothermel -> arrival-time GeoTIFF.
+"""Marmaris 2021 v0 fire run: inputs on the config.yaml grid -> Rothermel -> arrival time -> nodes / fire_trace.
 
 Uncalibrated, constant weather (fire-model-roadmap.md, phase 2). Settings: config.yaml `fire_model`.
 
@@ -8,7 +8,9 @@ Outputs (config `fire_model.output`, default data/processed/fire_model/):
   fuel_30m.tif       fuel model number (Scott & Burgan, e.g. 165 = TU5; 0 = non-burnable)
   spread_30m.tif     band 1 head ROS (m/min), 2 direction of max spread (deg), 3 length-to-breadth ratio
   arrival_30m.tif    arrival time (s from ignition), NaN = never reached
-  quicklook.png      arrival time (h) with the reference burned-area outline
+  quicklook.png      arrival time (h) with the reference burned-area outline and the nodes
+Dataset (config `fire_model.export.out`, phase 3): nodes/<deployment_id>.csv, fire_trace.parquet
+(failure_model fire and matched random; fire_model/export.py). --no-export skips it.
 A shape-only preview is printed: IoU with the reference at the time the modelled area equals the reference
 area. It is not the validation (phase 5: VIIRS arrival intervals, timing).
 
@@ -30,6 +32,8 @@ sys.path.insert(0, str(ROOT))
 from fire_model.inputs import (Grid, majority_to_grid, map_fuel, read_fuel_lookup, slope_aspect,  # noqa: E402
                                warp_to_grid, wind_at)
 from fire_model.rothermel import Moisture, load_fuel_models  # noqa: E402
+from fire_model.export import (Deployment, deploy_nodes, fire_rows, flame_length_at_arrival,  # noqa: E402
+                               random_rows, write_dataset)
 from fire_model.spread import arrival_time, surface_fire_grid  # noqa: E402
 
 
@@ -72,6 +76,7 @@ def main() -> None:
     ap.add_argument("--lookup", type=Path, help="land cover -> fuel CSV (default: config)")
     ap.add_argument("--radius", type=int, help="stencil radius (default: config)")
     ap.add_argument("--rebuild", action="store_true", help="re-warp DEM and land cover")
+    ap.add_argument("--no-export", action="store_true", help="skip nodes / fire_trace")
     a = ap.parse_args()
 
     cfg = yaml.safe_load(a.config.read_text(encoding="utf-8"))
@@ -99,8 +104,8 @@ def main() -> None:
     print(f"wind at t0: {ws10:.2f} m/s (10 m) from {wd10:.0f}°, WAF {waf} -> midflame {waf * ws10:.2f} m/s; "
           f"moisture D{dead}L{live}")
 
-    ros, dmax, lb = surface_fire_grid(codes, models, moisture, wind_m_s=waf * ws10, wind_from_deg=wd10,
-                                      slope_deg=slope, aspect_deg=aspect)
+    ros, dmax, lb, heat = surface_fire_grid(codes, models, moisture, wind_m_s=waf * ws10, wind_from_deg=wd10,
+                                            slope_deg=slope, aspect_deg=aspect, with_heat=True)
     write_tif(out / "spread_30m.tif", grid, [(ros * 60).astype("float32"), dmax.astype("float32"),
                                              lb.astype("float32")])
     burn = ros > 0
@@ -112,21 +117,63 @@ def main() -> None:
     if not burn[ign]:
         raise SystemExit(f"ignition cell {ign} is not burnable (land cover {lc[ign]}, fuel {codes[ign]})")
     radius = a.radius or int(fm["stencil_radius"])
-    t = arrival_time(ros, dmax, lb, grid.cell_size_m, [ign], radius)
+    t, pred = arrival_time(ros, dmax, lb, grid.cell_size_m, [ign], radius, return_predecessors=True)
     write_tif(out / "arrival_30m.tif", grid, [np.where(np.isfinite(t), t, np.nan).astype("float32")],
               nodata=float("nan"), t0_utc=cfg["ignition"]["t0_utc"], ignition_cell=ign, waf=waf,
               moisture=f"D{dead}L{live}", wind_10m=f"{ws10:.2f} m/s from {wd10:.0f}", stencil_radius=radius,
               fuel_lookup=lookup_path.name, status="v0, uncalibrated, constant weather")
     print(f"arrival: -> {(out / 'arrival_30m.tif').relative_to(ROOT)}")
 
-    preview(cfg, grid, t, ign, out)
+    ref, t_eq = reference_preview(cfg, grid, t)
+    nodes, failed = None, None
+    if not a.no_export:
+        nodes, failed = export(cfg, grid, t, pred, ros, dmax, lb, heat, elev, codes, ign, t_eq)
+    quicklook(grid, t, ign, ref, nodes, failed, out)
 
 
-def preview(cfg: dict, grid: Grid, t: np.ndarray, ign, out: Path) -> None:
+def export(cfg, grid, t, pred, ros, dmax, lb, heat, elev, codes, ign, t_eq):
+    ex = cfg["fire_model"]["export"]
+    d = ex["deployment"]
+    if d.get("box"):
+        box = tuple(float(v) for v in d["box"])
+    else:
+        import geopandas as gpd
+        b = gpd.read_file(ROOT / cfg["reference"]["path"]).to_crs(grid.crs).total_bounds
+        m = float(d.get("margin_m", 0))
+        box = (b[0] - m, b[1] - m, b[2] + m, b[3] + m)
+    dep = Deployment(d["id"], box, d.get("layout", "grid"), float(d.get("spacing_m", 1000)),
+                     int(d.get("n_nodes", 100)), int(d.get("seed", 0)),
+                     tuple(d["sink_xy"]) if d.get("sink_xy") else None)
+    ip = cfg["ignition"]["point"]
+    nodes = deploy_nodes(dep, grid, elev, codes, far_from=(ip["x"], ip["y"]))
+
+    if ex["duration"] == "reference_area":
+        if t_eq is None:
+            raise SystemExit("duration: reference_area needs the reference raster (scripts/make_ref_raster.py)")
+        duration = t_eq
+    else:
+        duration = float(ex["duration"])
+    flame = flame_length_at_arrival(ros, dmax, lb, heat, pred)
+    fire = fire_rows(nodes, grid, ex["fire_id"], t, flame, duration, float(ex.get("fail_margin_s", 0)))
+    rows = fire + random_rows(fire, int(ex.get("random_seed", 0)))
+    ds = ROOT / ex["out"]
+    write_dataset(ds, nodes, rows)
+
+    failed = np.array([r["t_fail_s"] is not None for r in fire])
+    fl = [r["flame_length_m"] for r in fire if r["flame_length_m"] is not None]
+    print(f"export: {len(nodes)} nodes ({dep.layout}, box {box[2] - box[0]:.0f} x {box[3] - box[1]:.0f} m), "
+          f"fire {ex['fire_id']} until {duration / 3600:.1f} h: {failed.sum()} nodes fail"
+          + (f", flame length median {np.median(fl):.1f} m, max {max(fl):.1f} m" if fl else ""))
+    print(f"export: -> {ds.relative_to(ROOT)}/nodes/{dep.deployment_id}.csv, fire_trace.parquet ({len(rows)} rows)")
+    return nodes, failed
+
+
+def reference_preview(cfg: dict, grid: Grid, t: np.ndarray):
+    """Reference mask (or None) and the time the modelled area equals the reference area (or None)."""
     import rasterio
 
     ref_path = ROOT / "data/processed/burned_area/ref_burn_fraction_30m.tif"
-    ref = None
+    ref, t_eq = None, None
     if ref_path.exists():
         with rasterio.open(ref_path) as src:
             ref = src.read(1) >= float(cfg["reference"]["burn_fraction_threshold"])
@@ -142,6 +189,10 @@ def preview(cfg: dict, grid: Grid, t: np.ndarray, ign, out: Path) -> None:
             print(f"  area burnt after {h:2d} h: {(t <= h * 3600).sum() * grid.cell_size_m**2 / 1e4:7.0f} ha")
     else:
         print(f"preview: no {ref_path.relative_to(ROOT)} (run scripts/make_ref_raster.py)")
+    return ref, (float(t_eq) if t_eq is not None else None)
+
+
+def quicklook(grid: Grid, t: np.ndarray, ign, ref, nodes, failed, out: Path) -> None:
 
     import matplotlib
     matplotlib.use("Agg")
@@ -158,6 +209,13 @@ def preview(cfg: dict, grid: Grid, t: np.ndarray, ign, out: Path) -> None:
     if ref is not None:
         ax.contour(xk, yk, ref.astype(float), levels=[0.5], colors="c", linewidths=1.2)
     ax.plot(xk[ign[1]], yk[ign[0]], "c*", ms=14)
+    if nodes is not None:
+        xs, ys = nodes["x"].to_numpy() / 1000, nodes["y"].to_numpy() / 1000
+        ax.scatter(xs[failed], ys[failed], s=9, c="r", edgecolors="k", linewidths=0.3, label="node, fails (fire)")
+        ax.scatter(xs[~failed], ys[~failed], s=9, c="w", edgecolors="k", linewidths=0.3, label="node, survives")
+        sink = (nodes["role"] == "sink").to_numpy()
+        ax.scatter(xs[sink], ys[sink], s=60, marker="s", facecolors="none", edgecolors="b", label="sink")
+        ax.legend(loc="lower left", fontsize=8)
     ax.set_xlabel("UTM 35N easting (km)")
     ax.set_ylabel("northing (km)")
     ax.set_title("Marmaris 2021, v0 (uncalibrated, constant weather): arrival time (h)\n"

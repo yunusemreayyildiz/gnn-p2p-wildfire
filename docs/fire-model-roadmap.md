@@ -108,6 +108,24 @@ gusts 8 m/s), WAF 0.4, TU5 for all tree cover, no crown fire and no spotting.
   `t_arrival_s` and `flame_length_m` null. Keep the matching function swappable (open decision).
 - **Done when:** rows validate against the Pydantic models in `generated/models.py`.
 
+**As built (2026-12-06).** `fire_model/export.py`, called by `scripts/run_fire_model.py`; settings in
+`config.yaml`, `fire_model.export`. Output: `data/processed/fire_model/dataset/nodes/D1.csv` and `fire_trace.parquet`.
+
+- Deployment: `grid` (spacing) or `random` (count, seed) inside a box (default: reference burned-area bounds
+  + 1 km). Nodes on non-burnable cells (water, built-up, bare) are skipped. One sink, by default the node
+  furthest from the ignition point. Radio fields are the mock placeholders (14 dBm, 2000 J, SF 9).
+- Flame length at arrival: I = H · R(θ), with θ the direction the fire came from (Dijkstra predecessor
+  cell), so flanking and backing fires get shorter flames than the head. At the head this equals the Rothermel
+  intensity, and 0.0775 · I^0.46 matches `rothermel.py` within 0.1 % (`tests/test_export.py`).
+- Fire duration: `duration: reference_area` cuts the run when the modelled area equals the reference area
+  (63.1 h in v0). Without a cut, constant weather burns every connected burnable cell.
+- `fail_margin_s` (default 0) gives `t_fail_s = max(0, t_arrival_s − margin)`.
+- Random matching: same count and same multiset of failure times, nodes uniform at random.
+  `random_rows(match=...)` takes another matching function.
+- v0 result: 239 nodes on a 1 km grid, 108 fail. Flame length median 2.2 m, max 3.7 m.
+  0 errors from the validator's schema, key and fire_trace checks; the Pydantic models accept every row.
+- Still open with the network owner: deployment format and ownership, density, sink placement, radio fields.
+
 ## Phase 4: pass the validator (week 3, second half)
 
 Pick one option with the team:
@@ -154,8 +172,8 @@ Crown fire, suppression, hourly moisture, OGM fuel data, NDMI live fuel moisture
 | 3 | Elliptical spread + 16-neighbour Dijkstra + shape tests | 1 | done: `spread.py` (48-neighbour default, see phase 1 note) + `tests/test_spread.py` (circle, ellipse, slope, barriers, causality, bias bounds, Behave direction-of-interest); quick-look plot: `scripts/run_synthetic_spread.py` |
 | 4 | DEM, CORINE lookup, ERA5-Land wind, fixed moisture on one grid | 2 | done with WorldCover instead of CORINE (CLMS login): `fire_model/inputs.py` (grid, slope/aspect, fuel lookup, wind at t0) + `tests/test_inputs.py` |
 | 5 | Marmaris arrival-time GeoTIFF | 2 | done: `scripts/run_fire_model.py` -> `data/processed/fire_model/arrival_30m.tif` + quick-look; v0 far too slow (see phase 2 note) |
-| 6 | Deployment generator + `nodes` export | 3 | mock only: `make_mock_fire_trace.py` generates synthetic nodes |
-| 7 | `fire_trace` export (fire + matched random) | 3 | mock only: `make_mock_fire_trace.py` (analytic ellipse) fixes the output contract and random matching |
+| 6 | Deployment generator + `nodes` export | 3 | done: `fire_model/export.py` (grid / random, seeded, one sink); format and ownership still to agree with the network owner |
+| 7 | `fire_trace` export (fire + matched random) | 3 | done: `fire_model/export.py` + `tests/test_export.py`; Marmaris v0 written by `run_fire_model.py` |
 | 8 | Validator option A or B agreed and implemented | 4 | todo |
 | 9 | `run_fire_model.py` + CI job | 4 | todo |
 | 10 | Hand over `data_fire_v0/` | 4 | todo |

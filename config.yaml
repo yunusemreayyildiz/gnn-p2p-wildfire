@@ -38,3 +38,19 @@ fire_model:
   wind_adjustment_factor: 0.4    # 10 m -> midflame; provisional, open question (literature report, "Birim kuralları")
   stencil_radius: 4              # 48 neighbours (fire_model/spread.py)
   output: data/processed/fire_model
+  export:
+    # Phase 3 (fire_model/export.py): nodes/<deployment_id>.csv and fire_trace.parquet
+    out: data/processed/fire_model/dataset
+    fire_id: MAR2021_v0
+    duration: reference_area     # seconds, or reference_area = when the modelled area equals the reference
+    fail_margin_s: 0             # t_fail_s = t_arrival_s - margin (open decision, schemas.yaml)
+    random_seed: 0
+    deployment:                  # provisional: format and ownership to be agreed with the network owner
+      id: D1
+      layout: grid               # grid | random
+      spacing_m: 1000            # grid
+      n_nodes: 100               # random
+      seed: 0
+      box: null                  # [xmin, ymin, xmax, ymax]; null = reference burned-area bounds + margin_m
+      margin_m: 1000
+      sink_xy: null              # [x, y]; null = node furthest from the ignition point

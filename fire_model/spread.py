@@ -75,11 +75,12 @@ def ros_in_direction(ros_head, dir_max_deg, lb, azimuth_deg):
 
 # --------------------------------------------------------------------------- Rothermel on a grid
 def surface_fire_grid(fuel_codes, models: dict[str, FuelModel], moisture: Moisture, wind_m_s=0.0,
-                      wind_from_deg=0.0, slope_deg=0.0, aspect_deg=0.0, **kw):
+                      wind_from_deg=0.0, slope_deg=0.0, aspect_deg=0.0, with_heat: bool = False, **kw):
     """Rothermel head fire for a grid of fuel model codes. Codes not in `models` (e.g. "NB") do not burn.
 
     Weather, terrain and moisture inputs are scalars or arrays of the grid shape.
-    Returns ros_m_s, dir_max_deg, lb (arrays of the grid shape; ros 0 and lb 1 where nothing burns).
+    Returns ros_m_s, dir_max_deg, lb (arrays of the grid shape; ros 0 and lb 1 where nothing burns);
+    with_heat=True appends heat per unit area (kJ/m2), so that Byram intensity in any direction is H * R.
     """
     codes = np.asarray(fuel_codes)
     shape = codes.shape
@@ -93,6 +94,7 @@ def surface_fire_grid(fuel_codes, models: dict[str, FuelModel], moisture: Moistu
     ros = np.zeros(shape)
     dir_max = np.zeros(shape)
     u_eff = np.zeros(shape)
+    heat = np.zeros(shape)
     for code in np.unique(codes):
         if code not in models:
             continue
@@ -100,6 +102,9 @@ def surface_fire_grid(fuel_codes, models: dict[str, FuelModel], moisture: Moistu
         s = surface_fire(models[code], Moisture(*(v[m] for v in moist)), wind[m], wfrom[m], slope[m],
                          aspect[m], **kw)
         ros[m], dir_max[m], u_eff[m] = s.ros_m_s, s.dir_max_deg, s.effective_wind_m_s
+        heat[m] = s.heat_per_area_kj_m2
+    if with_heat:
+        return ros, dir_max, length_to_breadth(u_eff), heat
     return ros, dir_max, length_to_breadth(u_eff)
 
 
@@ -174,10 +179,13 @@ def travel_time_graph(ros_head, dir_max_deg, lb, cell_size_m: float, radius: int
     return coo_array((np.concatenate(data), (np.concatenate(rows), np.concatenate(cols))), shape=(n, n)).tocsr()
 
 
-def arrival_time(ros_head, dir_max_deg, lb, cell_size_m: float, ignition_cells, radius: int = STENCIL_RADIUS):
+def arrival_time(ros_head, dir_max_deg, lb, cell_size_m: float, ignition_cells, radius: int = STENCIL_RADIUS,
+                 return_predecessors: bool = False):
     """Fire arrival time (s) in every cell; `inf` where the fire never arrives.
 
     ignition_cells: list of (row, col), all ignited at t = 0. Ignition cells must be burnable.
+    return_predecessors=True also returns, per cell, the flat index (row * ncols + col) of the cell the fire
+    came from on the fastest path; -1 for ignition and unreached cells.
     """
     ros_head = np.asarray(ros_head, dtype=float)
     if ros_head.ndim != 2:
@@ -192,8 +200,11 @@ def arrival_time(ros_head, dir_max_deg, lb, cell_size_m: float, ignition_cells, 
             raise ValueError(f"ignition cell {(r, c)} does not burn (ros 0)")
     g = travel_time_graph(ros_head, dir_max_deg, lb, cell_size_m, radius)
     src = [r * ros_head.shape[1] + c for r, c in cells]
-    t = dijkstra(g, directed=True, indices=src, min_only=True)
-    return t.reshape(ros_head.shape)
+    if not return_predecessors:
+        return dijkstra(g, directed=True, indices=src, min_only=True).reshape(ros_head.shape)
+    t, pred, _ = dijkstra(g, directed=True, indices=src, min_only=True, return_predecessors=True)
+    pred = np.where(pred < 0, -1, pred)
+    return t.reshape(ros_head.shape), pred.reshape(ros_head.shape)
 
 
 def cell_of(x: float, y: float, origin_x: float, origin_y: float, cell_size_m: float) -> tuple[int, int]:
