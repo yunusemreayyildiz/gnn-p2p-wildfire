@@ -12,6 +12,13 @@ Expected layout:
 Usage:
     python scripts/validate_dataset.py data_mock
     python scripts/validate_dataset.py data --strict        # warnings also fail
+    python scripts/validate_dataset.py data_fire --fire-only
+
+--fire-only validates the fire-model output on its own, before the network model has run:
+only nodes/ and fire_trace.parquet are required. The manifest is checked if present (and then
+defines which fire_trace rows must exist); otherwise every (fire_id, deployment_id, failure_model)
+group in fire_trace must cover exactly the nodes of its deployment. network_telemetry/ and
+link_failure_labels/ are ignored.
 
 Exit code: 0 = clean, 1 = errors (or warnings with --strict).
 
@@ -288,34 +295,38 @@ def check_labels(rep: Report, m: pd.Series, L: pd.DataFrame, T: pd.DataFrame,
 # ------------------------------------------------------------------------ orchestrator
 
 
-def validate(data_dir: Path, rep: Report) -> None:
+def validate(data_dir: Path, rep: Report, fire_only: bool = False) -> None:
     data_dir = Path(data_dir)
     mpath, fpath = data_dir / "scenario_manifest.parquet", data_dir / "fire_trace.parquet"
     ndir, tdir, ldir = data_dir / "nodes", data_dir / "network_telemetry", data_dir / "link_failure_labels"
 
     fatal = False
-    for p in (mpath, fpath):
+    for p in ((fpath,) if fire_only else (mpath, fpath)):
         if not p.exists():
             rep.add("error", "missing-file", p.name, "required file not found")
             fatal = True
-    for d in (ndir, tdir):
+    for d in ((ndir,) if fire_only else (ndir, tdir)):
         if not d.is_dir():
             rep.add("error", "missing-file", d.name + "/", "required directory not found")
             fatal = True
     if fatal:
         return
 
-    # ---- manifest
-    M = read_parquet_checked(rep, mpath, "scenario_manifest")
-    if M is None:
-        return
-    check_pk(rep, "scenario_manifest", M, "scenario_manifest")
-    check_version(rep, M, "scenario_manifest")
+    # ---- manifest (optional with --fire-only)
+    M = None
+    if mpath.exists():
+        M = read_parquet_checked(rep, mpath, "scenario_manifest")
+        if M is None:
+            return
+        check_pk(rep, "scenario_manifest", M, "scenario_manifest")
+        check_version(rep, M, "scenario_manifest")
 
-    split_n = M.groupby("fire_id")["split"].nunique()
-    for fid in split_n[split_n > 1].index:
-        rep.add("error", "split-leakage", fid,
-                f"fire_id appears in splits {sorted(M.loc[M['fire_id'] == fid, 'split'].unique())}")
+        split_n = M.groupby("fire_id")["split"].nunique()
+        for fid in split_n[split_n > 1].index:
+            rep.add("error", "split-leakage", fid,
+                    f"fire_id appears in splits {sorted(M.loc[M['fire_id'] == fid, 'split'].unique())}")
+    else:
+        rep.info.append("fire-only: no scenario_manifest.parquet; fire_trace coverage checked against nodes/")
 
     # ---- nodes
     deployments: dict[str, pd.DataFrame] = {}
@@ -330,10 +341,11 @@ def validate(data_dir: Path, rep: Report) -> None:
         deployments[p.stem] = df
     N = pd.concat(deployments.values(), ignore_index=True) if deployments else pd.DataFrame(columns=["deployment_id", "node_id"])
     check_pk(rep, "nodes", N, "nodes")
-    for dep in sorted(set(M["deployment_id"]) - set(deployments)):
-        rep.add("error", "unknown-deployment", dep, "manifest references a deployment without a valid nodes file")
-    for dep in sorted(set(deployments) - set(M["deployment_id"])):
-        rep.add("warning", "unused-deployment", dep, "nodes file not referenced by the manifest")
+    if M is not None:
+        for dep in sorted(set(M["deployment_id"]) - set(deployments)):
+            rep.add("error", "unknown-deployment", dep, "manifest references a deployment without a valid nodes file")
+        for dep in sorted(set(deployments) - set(M["deployment_id"])):
+            rep.add("warning", "unused-deployment", dep, "nodes file not referenced by the manifest")
 
     # ---- fire trace
     F = read_parquet_checked(rep, fpath, "fire_trace")
@@ -343,14 +355,28 @@ def validate(data_dir: Path, rep: Report) -> None:
         check_fire_trace(rep, F)
         check_failure_count_fairness(rep, F)
         key = ["fire_id", "deployment_id", "failure_model", "node_id"]
-        need = (M[["fire_id", "deployment_id", "failure_model"]].drop_duplicates()
-                .merge(N[["deployment_id", "node_id"]], on="deployment_id"))
+        # rows that must exist: manifest scenarios x their nodes, or (fire-only, no manifest) every
+        # (fire, deployment, failure model) group present in fire_trace x the nodes of that deployment
+        groups = (M if M is not None else F)[["fire_id", "deployment_id", "failure_model"]].drop_duplicates()
+        if M is None:
+            for dep in sorted(set(F["deployment_id"]) - set(deployments)):
+                rep.add("error", "unknown-deployment", dep, "fire_trace references a deployment without a valid nodes file")
+            for dep in sorted(set(deployments) - set(F["deployment_id"])):
+                rep.add("warning", "unused-deployment", dep, "nodes file not referenced by fire_trace")
+        need = groups.merge(N[["deployment_id", "node_id"]], on="deployment_id")
         cmp = need.merge(F[key], on=key, how="outer", indicator=True)
+        src = "manifest" if M is not None else "fire_trace group"
         rep.flag("error", "fire-trace-missing", "fire_trace", cmp[cmp["_merge"] == "left_only"],
-                 "manifest x nodes combination has no fire_trace row", key)
+                 f"{src} x nodes combination has no fire_trace row", key)
         rep.flag("error", "fire-trace-extra", "fire_trace", cmp[cmp["_merge"] == "right_only"],
-                 "fire_trace row matches no manifest scenario / node", key)
+                 f"fire_trace row matches no {src} / node", key)
         fgroups = {k: g for k, g in F.groupby(["fire_id", "deployment_id", "failure_model"])}
+
+    if fire_only:
+        n_f = F["fire_id"].nunique() if F is not None else 0
+        rep.info.append(f"fire-only: {n_f} fire(s), {len(deployments)} deployment(s), "
+                        f"{0 if F is None else len(F)} fire_trace row(s); telemetry and label checks skipped")
+        return
 
     # ---- per-scenario telemetry + labels
     manifest_ids = set(M["scenario_id"])
@@ -407,10 +433,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("data_dir", type=Path)
     ap.add_argument("--strict", action="store_true", help="treat warnings as failures")
     ap.add_argument("--max-examples", type=int, default=3)
+    ap.add_argument("--fire-only", action="store_true",
+                    help="validate nodes/ and fire_trace only (fire-model output before the network model runs)")
     args = ap.parse_args(argv)
 
     rep = Report(max_examples=args.max_examples)
-    validate(args.data_dir, rep)
+    validate(args.data_dir, rep, fire_only=args.fire_only)
     rep.print()
     failed = rep.total("error") > 0 or (args.strict and rep.total("warning") > 0)
     return 1 if failed else 0
