@@ -245,7 +245,7 @@ def arrival_time_unsteady(fields, breaks_s, t_end_s: float, cell_size_m: float, 
         raise ValueError("no ignition cells")
     t = np.full(shape, np.inf)
     pred = np.full(shape, -1, dtype=np.int64)
-    interval = np.full(shape, -1, dtype=np.int16)
+    interval = np.full(shape, -1, dtype=np.int32)
     for r, c in cells:
         if not (0 <= r < nr and 0 <= c < nc) or not np.asarray(first[0])[r, c] > 0:
             raise ValueError(f"ignition cell {(r, c)} outside the grid or not burnable")

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Marmaris 2021 v0 fire run: inputs on the config.yaml grid -> Rothermel -> arrival time -> nodes / fire_trace.
 
-Uncalibrated, constant weather (fire-model-roadmap.md, phase 2). Settings: config.yaml `fire_model`.
+Uncalibrated (fire-model-roadmap.md, phases 2 and 6); constant or hourly weather. Settings: config.yaml `fire_model`.
 
 Outputs (config `fire_model.output`, default data/processed/fire_model/):
   inputs_30m.tif     band 1 elevation (m), 2 slope (deg), 3 aspect (deg, downslope), 4 land-cover class
@@ -162,7 +162,8 @@ def main() -> None:
     nodes, failed, n_err = None, None, 0
     if not a.no_export:
         settings = dict(wind_adjustment_factor=waf, moisture_scenario=f"D{dead}L{live}", fuel_lookup=lookup_path.name,
-                        stencil_radius=radius, ignition_cell=list(ign), weather=wind_desc)
+                        stencil_radius=radius, ignition_cell=list(ign), weather=wind_desc, weather_mode=weather,
+                        wind_10m_m_s=round(ws10, 3), wind_from_deg=round(wd10, 1))   # wind at t0, both modes
         fire_id, ds = run_ids(fm["export"], weather, a.out_dir)
         duration = export_duration(fm["export"]["duration"], ref, t_eq, t, grid.cell_size_m, t_end)
         nodes, failed = export(cfg, grid, t, flame, elev, codes, duration, ds, settings, fire_id)
