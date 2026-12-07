@@ -88,6 +88,7 @@ def main() -> None:
 
     cfg = yaml.safe_load(a.config.read_text(encoding="utf-8"))
     fm = cfg["fire_model"]
+    radius = stencil_radius(a.radius, fm)            # checked before the (slow) input build
     grid = Grid.from_config(cfg)
     out = ROOT / fm["output"]
     out.mkdir(parents=True, exist_ok=True)
@@ -128,7 +129,6 @@ def main() -> None:
     ign = grid.cell_of(ip["x"], ip["y"])
     if not burn[ign]:
         raise SystemExit(f"ignition cell {ign} is not burnable (land cover {lc[ign]}, fuel {codes[ign]})")
-    radius = a.radius or int(fm["stencil_radius"])
     import time
     tic = time.perf_counter()
     t_end = None                                     # constant weather runs until the fire stops
@@ -170,6 +170,15 @@ def main() -> None:
     quicklook(grid, t, ign, ref, nodes, failed, out / f"quicklook_{weather}.png", weather)
     if n_err:
         raise SystemExit(f"dataset {ds} has {n_err} validation error(s)")
+
+
+def stencil_radius(arg: int | None, fm: dict) -> int:
+    """Stencil radius: --radius if given (0 included, so it is rejected rather than replaced), else the config."""
+    radius = arg if arg is not None else int(fm["stencil_radius"])
+    if radius < 1:
+        src = "--radius" if arg is not None else "config fire_model.stencil_radius"
+        raise SystemExit(f"{src} must be >= 1, got {radius}")
+    return radius
 
 
 def hourly_wind(csv_path: Path, t_end_s: float):

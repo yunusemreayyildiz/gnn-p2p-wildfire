@@ -1,4 +1,4 @@
-"""scripts/run_fire_model.py: run identifiers, the dataset duration and the hourly wind."""
+"""scripts/run_fire_model.py: run identifiers, dataset duration, hourly wind and stencil radius."""
 import sys
 from pathlib import Path
 
@@ -86,3 +86,16 @@ def test_hourly_wind_rejects_a_run_beyond_the_series(tmp_path):
     late = _write(tmp_path / "late.csv", [(600, 4, 0), (4200, 0, 4)])
     with pytest.raises(SystemExit, match="covers"):
         rfm.hourly_wind(late, 3600.0)                                 # starts after ignition
+
+
+# --------------------------------------------------------------------------- stencil radius
+def test_stencil_radius_zero_is_rejected_not_replaced():
+    fm = {"stencil_radius": 4}
+    assert rfm.stencil_radius(None, fm) == 4                          # not given: config
+    assert rfm.stencil_radius(2, fm) == 2
+    with pytest.raises(SystemExit, match="--radius must be >= 1, got 0"):
+        rfm.stencil_radius(0, fm)                                     # used to fall back to 4 silently
+    with pytest.raises(SystemExit, match="--radius"):
+        rfm.stencil_radius(-1, fm)
+    with pytest.raises(SystemExit, match="config fire_model.stencil_radius"):
+        rfm.stencil_radius(None, {"stencil_radius": 0})
