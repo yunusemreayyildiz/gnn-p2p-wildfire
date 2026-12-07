@@ -35,10 +35,13 @@ def test_matches_pyrothermel(code):
             ref = run.run_surface_fire_in_direction_of_max_spread()
             s = surface_fire(FM[code], Moisture.scott_burgan(d, lv), u, wdir, slope, aspect)
             case = (d, lv, u, wdir, slope, aspect)
-            assert float(s.ros_m_s) * 3.6 == pytest.approx(ref["spread_rate"], rel=1e-3), case
-            assert float(s.flame_length_m) == pytest.approx(ref["flame_length"], rel=1e-3), case
-            assert float(s.intensity_kw_m) == pytest.approx(ref["fireline_intensity"], rel=2e-3), case
-            assert float(s.reaction_intensity_kw_m2) == pytest.approx(ref["reaction_intensity"], rel=2e-3), case
+            # tolerances as stated in docs/fire-model-roadmap.md (row 2); largest deviation seen over this grid with
+            # pyrothermel 0.1.5: ROS 0.0043 %, flame length 0.0051 %, intensity 0.088 %, reaction intensity 0.081 %,
+            # direction 0.00024 deg
+            assert float(s.ros_m_s) * 3.6 == pytest.approx(ref["spread_rate"], rel=1e-4), case
+            assert float(s.flame_length_m) == pytest.approx(ref["flame_length"], rel=1e-4), case
+            assert float(s.intensity_kw_m) == pytest.approx(ref["fireline_intensity"], rel=1e-3), case
+            assert float(s.reaction_intensity_kw_m2) == pytest.approx(ref["reaction_intensity"], rel=1e-3), case
             if u > 0 or slope > 0:
                 diff = (float(s.dir_max_deg) - ref["direction"] + 180) % 360 - 180
                 assert abs(diff) < 0.01, case
