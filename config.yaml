@@ -45,6 +45,7 @@ fire_model:
     # run_fire_model.py appends "_<weather>" to out and fire_id (e.g. data_fire_v0_hourly, MAR2021_v0_hourly)
     out: data/processed/data_fire_v0   # hand-over directory (git-ignored)
     fire_id: MAR2021_v0
+    event_id: MAR2021              # the real fire; all its fire_ids (weather variants) go in one split
     duration: reference_area     # seconds, or reference_area = when the modelled area equals the reference
     fail_margin_s: 0             # t_fail_s = t_arrival_s - margin (open decision, schemas.yaml)
     random_seed: 0

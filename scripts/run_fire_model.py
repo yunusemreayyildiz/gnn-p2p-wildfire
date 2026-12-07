@@ -137,7 +137,7 @@ def main() -> None:
         flame = flame_length_at_arrival(ros, dmax, lb, heat, pred)
         wind_desc = f"constant, {ws10:.2f} m/s from {wd10:.0f} (value at t0)"
     elif weather == "hourly":
-        t_end = float(fm.get("t_end_h", 168)) * 3600.0
+        t_end = hourly_t_end_s(fm)
         breaks, winds = hourly_wind(wind_csv, t_end)
         flame = np.full(grid.shape, np.nan)
 
@@ -171,6 +171,15 @@ def main() -> None:
     quicklook(grid, t, ign, ref, nodes, failed, out / f"quicklook_{weather}.png", weather)
     if n_err:
         raise SystemExit(f"dataset {ds} has {n_err} validation error(s)")
+
+
+def hourly_t_end_s(fm: dict) -> float:
+    """End of an hourly run (s) from config `t_end_h` (default 168 h); must be > 0, or no interval runs and the
+    ignition cell gets no flame length."""
+    t_end_h = float(fm.get("t_end_h", 168))
+    if not t_end_h > 0:
+        raise SystemExit(f"config fire_model.t_end_h must be > 0, got {t_end_h:g}")
+    return t_end_h * 3600.0
 
 
 def stencil_radius(arg: int | None, fm: dict) -> int:
@@ -247,6 +256,9 @@ def export(cfg, grid, t, flame, elev, codes, duration: float, ds: Path, settings
     rows = fire + random_rows(fire, int(ex.get("random_seed", 0)))
     info = dict(
         fire_ids=[fire_id], deployment_ids=[dep.deployment_id], status="v0, uncalibrated",
+        event_id=ex.get("event_id", fire_id),
+        split_rule=("assign the split per event_id: every fire_id of one event (e.g. weather variants) "
+                    "goes in the same split"),
         description="Marmaris 2021 (Muğla), Rothermel surface fire + elliptical minimum-travel-time spread",
         crs=grid.crs, t0_utc=cfg["ignition"]["t0_utc"], ignition_xy=[ip["x"], ip["y"]],
         grid=dict(cell_size_m=grid.cell_size_m, origin_x=grid.origin_x, origin_y=grid.origin_y,

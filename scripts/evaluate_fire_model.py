@@ -77,7 +77,7 @@ def ros_summary(v: np.ndarray) -> dict:
 
 
 def evaluate(name: str, t: np.ndarray, ref: np.ndarray, lo: np.ndarray, hi: np.ndarray, first: np.ndarray,
-             t_end_s: np.ndarray, cell: float) -> tuple[dict, pd.DataFrame]:
+             t_end_s: np.ndarray, cell: float) -> tuple[dict, pd.DataFrame, np.ndarray]:
     ha = cell**2 / 1e4
     t = np.where(np.isnan(t), np.inf, t)
     reached = np.sort(t[np.isfinite(t)])

@@ -39,7 +39,7 @@ from fire_model.inputs import Grid, map_fuel, read_fuel_lookup, wind_at  # noqa:
 from fire_model.rothermel import Moisture, load_fuel_models  # noqa: E402
 from fire_model.spread import arrival_time, arrival_time_unsteady, surface_fire_grid  # noqa: E402
 from make_viirs_arrival import arrival_error, overpass_agreement  # noqa: E402
-from run_fire_model import build_inputs, hourly_wind  # noqa: E402
+from run_fire_model import build_inputs, hourly_wind, stencil_radius  # noqa: E402
 
 TREE, SHRUB = 10, 20          # WorldCover classes
 
@@ -102,10 +102,11 @@ def main() -> None:
 
     ip = cfg["ignition"]["point"]
     ign = grid.cell_of(ip["x"], ip["y"])
-    radius = int(fm["stencil_radius"])
+    radius = stencil_radius(None, fm)
     wind_csv = ROOT / fm["wind_source"]
     ws10, wd10 = wind_at(wind_csv, 0.0)
-    breaks, winds = hourly_wind(wind_csv, t_run_end)
+    # hourly wind only when hourly runs are asked for: a constant-only sweep must not need the full series
+    breaks, winds = hourly_wind(wind_csv, t_run_end) if a.hourly_top > 0 else (None, None)
 
     def codes_for(tree, shrub):
         lookup = dict(base_lookup)

@@ -99,3 +99,17 @@ def test_stencil_radius_zero_is_rejected_not_replaced():
         rfm.stencil_radius(-1, fm)
     with pytest.raises(SystemExit, match="config fire_model.stencil_radius"):
         rfm.stencil_radius(None, {"stencil_radius": 0})
+
+
+def test_hourly_t_end_must_be_positive():
+    assert rfm.hourly_t_end_s({}) == 168 * 3600.0                     # default
+    assert rfm.hourly_t_end_s({"t_end_h": 2}) == 7200.0
+    for bad in (0, -1):                                               # 0: no interval runs, ignition flame NaN
+        with pytest.raises(SystemExit, match="t_end_h must be > 0"):
+            rfm.hourly_t_end_s({"t_end_h": bad})
+
+
+def test_config_has_an_event_id_for_split_grouping():
+    ex = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))["fire_model"]["export"]
+    # weather variants get different fire_ids but share the event, which decides the split
+    assert ex["event_id"] and ex["fire_id"].startswith(ex["event_id"])

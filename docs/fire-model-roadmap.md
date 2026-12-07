@@ -147,17 +147,18 @@ Also:
 - `python scripts/run_fire_model.py [out_dir]` runs the model, writes the dataset (default
   `data/processed/data_fire_v0_<weather>/`, git-ignored) and validates it with `--fire-only`. It exits with 1 on errors.
   The weather mode (`constant` / `hourly`) is appended to the config's `out` and `fire_id`, so the two modes never
-  overwrite each other or share a fire_id (splits are per fire_id).
+  overwrite each other. They are still the same real fire (terrain, ignition, deployment): `fire_run.json` gives
+  `event_id` (`MAR2021`), and every fire_id of one event must go in the same split, or train and test share a fire.
 - `fire_run.json` next to the tables gives the network owner what the manifest needs from the fire side:
   - `code_commit_fire_model`, with `-dirty` if the run used uncommitted code (hand over clean runs only);
   - `fire_seed: null` (the model is deterministic);
-  - the fire and deployment ids;
+  - the fire, event and deployment ids, and the split rule (one split per `event_id`);
   - t0, CRS, grid, duration rule and every model setting.
 - CI: `scripts/make_synthetic_fire_dataset.py` (3 × 3 km analytic world, 2 fires × 2 deployments, about 1 s)
   followed by `validate_dataset.py --fire-only --strict`. The same chain is covered by `tests/test_fire_dataset.py`.
 - Hand-over: zip `data/processed/data_fire_v0_<weather>/`, made from a clean commit (`fire_run.json` without `-dirty`).
   The network owner adds `scenario_manifest.parquet` (fire_id `MAR2021_v0_<weather>`, e.g. `MAR2021_v0_hourly`, deployment `D1`, failure models
-  `fire` and `random`, protocol, seed, split) and `network_telemetry/`. Then the full validator runs without
+  `fire` and `random`, protocol, seed, split; the same split for every fire_id of event `MAR2021`) and `network_telemetry/`. Then the full validator runs without
   `--fire-only`.
 
 ## Phase 5: first measurement, no calibration (week 4)
