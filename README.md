@@ -88,7 +88,7 @@ python scripts/make_mock_dataset.py data_mock
 python scripts/validate_dataset.py data_mock
 
 # fire-model output only (nodes/ + fire_trace.parquet), before the network model has run
-python scripts/validate_dataset.py data_fire_v0 --fire-only
+python scripts/validate_dataset.py data/processed/data_fire_v0_constant --fire-only
 
 # run the tests
 python -m pytest tests -q
@@ -112,7 +112,7 @@ python scripts/make_viirs_arrival.py        # interval-censored arrival times fr
 python scripts/make_seviri_frp.py           # 15 min FRP time series (ignition time)
 python scripts/make_era5land_weather.py     # hourly weather on the ERA5-Land grid
 python scripts/run_synthetic_spread.py     # fire model check: arrival-time quick-look on synthetic worlds
-python scripts/run_fire_model.py           # Marmaris v0: inputs -> arrival time -> data/processed/data_fire_v0 (validated)
+python scripts/run_fire_model.py           # Marmaris v0: inputs -> arrival time -> data/processed/data_fire_v0_<weather> (validated)
 python scripts/make_synthetic_fire_dataset.py out   # tiny synthetic fire dataset (CI)
 python scripts/run_fire_model.py --weather hourly --no-export   # hourly ERA5-Land wind (~8 min)
 python scripts/evaluate_fire_model.py      # v0 validation: IoU, VIIRS arrival error, ROS check

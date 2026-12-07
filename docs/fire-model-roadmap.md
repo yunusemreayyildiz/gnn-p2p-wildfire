@@ -140,12 +140,14 @@ Also:
 - `python scripts/run_fire_model.py fire_model/config.yaml <out_dir>` writes manifest, nodes and fire_trace in one command.
 - CI job: generate a tiny synthetic scenario, then validate it.
 
-**Done when:** the validator reports 0 errors and `data_fire_v0/` is handed to the network owner.
+**Done when:** the validator reports 0 errors and `data_fire_v0_<weather>/` is handed to the network owner.
 
 **As built (2026-12-06).** Option A: `validate_dataset.py --fire-only` (separate PR, `feat/validator-fire-only`).
 
 - `python scripts/run_fire_model.py [out_dir]` runs the model, writes the dataset (default
-  `data/processed/data_fire_v0/`, git-ignored) and validates it with `--fire-only`. It exits with 1 on errors.
+  `data/processed/data_fire_v0_<weather>/`, git-ignored) and validates it with `--fire-only`. It exits with 1 on errors.
+  The weather mode (`constant` / `hourly`) is appended to the config's `out` and `fire_id`, so the two modes never
+  overwrite each other or share a fire_id (splits are per fire_id).
 - `fire_run.json` next to the tables gives the network owner what the manifest needs from the fire side:
   - `code_commit_fire_model`, with `-dirty` if the run used uncommitted code (hand over clean runs only);
   - `fire_seed: null` (the model is deterministic);
@@ -153,8 +155,8 @@ Also:
   - t0, CRS, grid, duration rule and every model setting.
 - CI: `scripts/make_synthetic_fire_dataset.py` (3 × 3 km analytic world, 2 fires × 2 deployments, about 1 s)
   followed by `validate_dataset.py --fire-only --strict`. The same chain is covered by `tests/test_fire_dataset.py`.
-- Hand-over: zip `data/processed/data_fire_v0/`, made from a clean commit (`fire_run.json` without `-dirty`).
-  The network owner adds `scenario_manifest.parquet` (fire_id `MAR2021_v0`, deployment `D1`, failure models
+- Hand-over: zip `data/processed/data_fire_v0_<weather>/`, made from a clean commit (`fire_run.json` without `-dirty`).
+  The network owner adds `scenario_manifest.parquet` (fire_id `MAR2021_v0_<weather>`, e.g. `MAR2021_v0_hourly`, deployment `D1`, failure models
   `fire` and `random`, protocol, seed, split) and `network_telemetry/`. Then the full validator runs without
   `--fire-only`.
 
@@ -191,7 +193,8 @@ Also:
 - Hold-out: Milas 2021, before any claim of predictive skill.
 - Hand-over: `data/processed/data_fire_v0/` was written at commit `4ad983a` with the v0 settings (tree cover TU5,
   constant wind, reference-area cut at 63.1 h), which run about 3–4 times too slow on day 1. Regenerate it from a
-  clean commit once decisions 1 and 2 are made, and hand that version over instead.
+  clean commit once decisions 1 and 2 are made, and hand that version over instead. Runs now write
+  `data_fire_v0_<weather>/` with fire_id `MAR2021_v0_<weather>`; the old `data_fire_v0/` is stale.
 
 ## Out of scope for v0
 
@@ -219,7 +222,7 @@ for v0 itself; it is now phase 6.
 | 7 | `fire_trace` export (fire + matched random) | 3 | done: `fire_model/export.py` + `tests/test_export.py`; Marmaris v0 written by `run_fire_model.py` |
 | 8 | Validator option A or B agreed and implemented | 4 | option A implemented: `--fire-only` (PR `feat/validator-fire-only`, team review pending) |
 | 9 | `run_fire_model.py` + CI job | 4 | done: one command writes and validates the dataset; CI validates a synthetic dataset |
-| 10 | Hand over `data_fire_v0/` | 4 | waiting: validator PR to merge, then regenerate with the phase 6 settings (current files use v0 settings, see phase 6) |
+| 10 | Hand over `data_fire_v0_<weather>/` | 4 | waiting: validator PR to merge, then regenerate with the phase 6 settings (current files use v0 settings, see phase 6) |
 | 11 | v0 validation note (IoU, arrival error, ROS check) | 5 | done: `docs/fire-model-v0-validation.md` + `scripts/evaluate_fire_model.py`; hourly wind added |
 | 12 | Calibration sweep (wind adjustment factor × fuels) | 6 | first pass done: `scripts/calibrate_fire_model.py`; best: hourly wind, tree cover SH5, window MAE 2.6 h |
 | 13 | Decide tree-cover fuel and end rule | 6 | open (see phase 6) |
