@@ -131,6 +131,7 @@ def main() -> None:
     radius = a.radius or int(fm["stencil_radius"])
     import time
     tic = time.perf_counter()
+    t_end = None                                     # constant weather runs until the fire stops
     if weather == "constant":
         t, pred = arrival_time(ros, dmax, lb, grid.cell_size_m, [ign], radius, return_predecessors=True)
         flame = flame_length_at_arrival(ros, dmax, lb, heat, pred)
@@ -163,7 +164,8 @@ def main() -> None:
         settings = dict(wind_adjustment_factor=waf, moisture_scenario=f"D{dead}L{live}", fuel_lookup=lookup_path.name,
                         stencil_radius=radius, ignition_cell=list(ign), weather=wind_desc)
         fire_id, ds = run_ids(fm["export"], weather, a.out_dir)
-        nodes, failed = export(cfg, grid, t, flame, elev, codes, t_eq, ds, settings, fire_id)
+        duration = export_duration(fm["export"]["duration"], ref, t_eq, t, grid.cell_size_m, t_end)
+        nodes, failed = export(cfg, grid, t, flame, elev, codes, duration, ds, settings, fire_id)
         n_err = validate_fire_only(ds)
     quicklook(grid, t, ign, ref, nodes, failed, out / f"quicklook_{weather}.png", weather)
     if n_err:
@@ -189,7 +191,26 @@ def run_ids(ex: dict, weather: str, out_dir: Path | None = None) -> tuple[str, P
     return fire_id, ds
 
 
-def export(cfg, grid, t, flame, elev, codes, t_eq, ds: Path, settings: dict, fire_id: str):
+def export_duration(rule, ref, t_eq, t: np.ndarray, cell_size_m: float, t_end_s: float | None) -> float:
+    """Failure cut-off (s) for the dataset: `rule` in seconds, or "reference_area" = the time the modelled area
+    equals the reference area (t_eq from reference_preview). Tells a missing reference raster (ref None) apart
+    from a fire that never burns as much as the reference within the run (t_eq None)."""
+    if rule != "reference_area":
+        return float(rule)
+    if ref is None:
+        raise SystemExit("duration: reference_area needs the reference raster (scripts/make_ref_raster.py)")
+    if t_eq is None:
+        ha = cell_size_m ** 2 / 1e4
+        until = f"by t_end = {t_end_s / 3600:g} h" if t_end_s is not None else "before it stops"
+        raise SystemExit(
+            f"duration: reference_area: the modelled fire burns {np.isfinite(t).sum() * ha:.0f} ha {until}, less "
+            f"than the reference {int(ref.sum()) * ha:.0f} ha, so it never reaches the reference area. Options: "
+            + ("raise fire_model.t_end_h; " if t_end_s is not None else "")
+            + "set fire_model.export.duration to seconds; calibrate (the v0 model is slow).")
+    return float(t_eq)
+
+
+def export(cfg, grid, t, flame, elev, codes, duration: float, ds: Path, settings: dict, fire_id: str):
     ex = cfg["fire_model"]["export"]
     d = ex["deployment"]
     if d.get("box"):
@@ -205,12 +226,6 @@ def export(cfg, grid, t, flame, elev, codes, t_eq, ds: Path, settings: dict, fir
     ip = cfg["ignition"]["point"]
     nodes = deploy_nodes(dep, grid, elev, codes, far_from=(ip["x"], ip["y"]))
 
-    if ex["duration"] == "reference_area":
-        if t_eq is None:
-            raise SystemExit("duration: reference_area needs the reference raster (scripts/make_ref_raster.py)")
-        duration = t_eq
-    else:
-        duration = float(ex["duration"])
     fire = fire_rows(nodes, grid, fire_id, t, flame, duration, float(ex.get("fail_margin_s", 0)))
     rows = fire + random_rows(fire, int(ex.get("random_seed", 0)))
     info = dict(
