@@ -1,11 +1,14 @@
 # ESA WorldCover 2020 v100 class -> Scott & Burgan fuel model (fire_model/inputs.py).
 # Provisional mapping until CORINE or the OGM stand maps are available (docs/data-sources.md, 4.1).
-# WorldCover has no conifer/sclerophyll split, so all tree cover gets one model: TU5, Pinus brutia with a
-# maquis understory (literature report, "Muğla kızılçam–maki için yakıt modeli eşleştirmesi").
-# Sensitivity alternatives: tree cover TL8 (closed pine litter); shrubland SH7.
+# WorldCover has no conifer/sclerophyll split, so all tree cover gets one model.
+# Tree cover SH5 (decided 2026-12-07, provisional): fitted in the phase 6 calibration sweep (window MAE with
+# constant wind 4.3-4.5 h against 21-22 h for TU5; 2.6 h with hourly wind). Plausible for Pinus brutia over
+# dense maquis, but not a fuel survey.
+# Literature default was TU5 (pine with maquis understory); sensitivity alternatives: TU5, TL8, SH7.
+# Revisit once pine and maquis can be split (docs/vegetation-split-plan.md) and after the Milas 2021 hold-out.
 # NB = non-burnable (not in fuel_models.yaml).
 class,label,fuel_code
-10,tree cover,TU5
+10,tree cover,SH5
 20,shrubland,SH5
 30,grassland,GR2
 40,cropland,GR2
