@@ -104,6 +104,14 @@ def test_sweep_ranks_the_true_settings_first_and_reruns_the_best_hourly():
     assert any("constant wind: 4 runs" in m for m in log) and any("best 2" in m for m in log)
 
 
+def test_sweep_meta_records_commit_command_and_settings():
+    from fire_model.export import code_commit
+    meta = cal.sweep_meta(["--waf", "0.5", "--hourly-top", "0"], dict(waf=[0.5], tree=["SH5"]), 4)
+    assert meta["code_commit"] == code_commit()                       # "-dirty" when the code is uncommitted
+    assert meta["command"] == "python scripts/calibrate_fire_model.py --waf 0.5 --hourly-top 0"
+    assert meta["n_runs"] == 4 and meta["waf"] == [0.5] and meta["tree"] == ["SH5"] and meta["created_utc"]
+
+
 def test_sweep_without_hourly_runs_needs_no_hourly_wind():
     rows, _ = _sweep(0, None)
     assert len(rows) == 4 and {r["weather"] for r in rows} == {"constant"}

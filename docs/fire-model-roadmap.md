@@ -186,6 +186,8 @@ Also:
 - First pass done: `scripts/calibrate_fire_model.py`. Results are in the calibration section of
   [`fire-model-v0-validation.md`](fire-model-v0-validation.md).
   - Tree cover as SH5 with hourly wind matches the first-night timing: window MAE 2.6 h, against 18–22 h for v0.
+    This result came from code before commit `4c9ebfd` (see the provenance note in the validation note); rerun
+    from a clean commit before quoting it. New runs record their commit in `sweep_meta.json`.
   - Nothing slows the fire after day 1: by 24 h it covers 2.2 times the reference area.
 - Open decisions:
   1. Adopt tree cover as SH5 in `fuel_lookup_worldcover.csv` (and in the hand-over dataset)?
