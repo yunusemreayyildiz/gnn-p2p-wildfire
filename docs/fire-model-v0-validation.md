@@ -87,11 +87,12 @@ Provenance of the numbers in this section:
 - `sweep.csv` was written on 2026-12-06 at 15:39 (UTC+3) by `python scripts/calibrate_fire_model.py` with the
   default settings below (27 runs). The code was not committed yet: it was committed about 20 minutes later as
   `4c9ebfd`, and the output records no commit.
-- Later commits (up to `5ef864e`) changed flame recording, input checks and the code structure. They are not
-  expected to change arrival times, but no rerun has checked that.
-- Before these numbers are quoted outside the team, rerun the sweep from a clean commit. The script now also
-  writes `sweep_meta.json` next to `sweep.csv`, with the code commit (`-dirty` for uncommitted code), the command
-  and every setting.
+- Rerun on 2026-12-07 from the clean commit `7da7a2f` with the same default settings, written to
+  `calibration/rerun_7da7a2f/` (`sweep.csv` + `sweep_meta.json`, which records the commit without `-dirty`).
+  All 27 runs match the old `sweep.csv` exactly in every metric (MAE, bias, fraction inside, IoU, area ratio,
+  unreached fraction); only the run times differ. The numbers below are therefore traceable to `7da7a2f`.
+- `sweep_meta.json` stores the code commit (`-dirty` for uncommitted code), the command and every setting;
+  new sweeps should be quoted with that commit.
 
 - Parameters:
   - wind adjustment factor: 0.4, 0.5, 0.6;

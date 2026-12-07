@@ -186,8 +186,8 @@ Also:
 - First pass done: `scripts/calibrate_fire_model.py`. Results are in the calibration section of
   [`fire-model-v0-validation.md`](fire-model-v0-validation.md).
   - Tree cover as SH5 with hourly wind matches the first-night timing: window MAE 2.6 h, against 18–22 h for v0.
-    This result came from code before commit `4c9ebfd` (see the provenance note in the validation note); rerun
-    from a clean commit before quoting it. New runs record their commit in `sweep_meta.json`.
+    Reproduced exactly from the clean commit `7da7a2f` on 2026-12-07 (all 27 runs, every metric; see the
+    provenance note in the validation note). Runs record their commit in `sweep_meta.json`.
   - Nothing slows the fire after day 1: by 24 h it covers 2.2 times the reference area.
 - Open decisions:
   1. Adopt tree cover as SH5 in `fuel_lookup_worldcover.csv` (and in the hand-over dataset)?
@@ -228,6 +228,6 @@ for v0 itself; it is now phase 6.
 | 9 | `run_fire_model.py` + CI job | 4 | done: one command writes and validates the dataset; CI validates a synthetic dataset |
 | 10 | Hand over `data_fire_v0_<weather>/` | 4 | waiting: decisions in row 13 and the weather mode, then regenerate from a clean commit (current files use v0 settings, see phase 6) |
 | 11 | v0 validation note (IoU, arrival error, ROS check) | 5 | done: `docs/fire-model-v0-validation.md` + `scripts/evaluate_fire_model.py`; hourly wind added |
-| 12 | Calibration sweep (wind adjustment factor × fuels) | 6 | first pass done: `scripts/calibrate_fire_model.py` + `tests/test_calibrate_fire_model.py`; best: hourly wind, tree cover SH5, window MAE 2.6 h |
+| 12 | Calibration sweep (wind adjustment factor × fuels) | 6 | first pass done: `scripts/calibrate_fire_model.py` + `tests/test_calibrate_fire_model.py`; best: hourly wind, tree cover SH5, window MAE 2.6 h (reproduced at `7da7a2f`) |
 | 13 | Decide tree-cover fuel and end rule | 6 | open (see phase 6) |
 | 14 | Hold-out run on Milas 2021 | 6 | not started |
