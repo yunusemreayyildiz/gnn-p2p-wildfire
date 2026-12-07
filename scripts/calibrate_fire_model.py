@@ -197,7 +197,7 @@ def main() -> None:
             "area_ratio_k1", "unreached_frac"]
     print("\nbest 10 by arrival MAE:")
     print(df[cols].head(10).to_string(index=False, float_format=lambda v: f"{v:.3f}"))
-    print(f"-> {(a.out / 'sweep.csv').relative_to(ROOT)} (+ sweep_meta.json, code {meta['code_commit'][:12]})")
+    print(f"-> {a.out / 'sweep.csv'} (+ sweep_meta.json, code {meta['code_commit'][:12]})")
 
 
 if __name__ == "__main__":
