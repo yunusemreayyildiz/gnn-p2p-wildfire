@@ -58,6 +58,7 @@ scripts/make_mock_fire_trace.py   Mock fire_trace (analytic ellipse, not Rotherm
 scripts/make_synthetic_fire_dataset.py  Synthetic world through the real fire model -> nodes + fire_trace (CI)
 scripts/evaluate_fire_model.py    Fire-model validation against dNBR and VIIRS (docs/fire-model-v0-validation.md)
 scripts/calibrate_fire_model.py   Calibration sweep ranked by VIIRS arrival-time error (first 50 h)
+scripts/progress_snapshot.py      Progress facts as JSON (git refs, roadmap checklists, decisions, tests) for audits
 scripts/fetch_data.py             Raw data downloads (FIRMS, SEVIRI, ERA5-Land, DEM, Sentinel-2, WorldCover, ...)
 scripts/make_*.py                 Processing: burned polygon, reference raster, VIIRS arrival, SEVIRI FRP, ERA5-Land
 main.py                           Holes in the reference burned polygon and fill variants
