@@ -82,6 +82,17 @@ They shift arrival times by less than an hour and do not explain a 3–4× speed
 `scripts/calibrate_fire_model.py` runs a grid search; results are in
 `data/processed/fire_model/calibration/sweep.csv`.
 
+Provenance of the numbers in this section:
+
+- `sweep.csv` was written on 2026-12-06 at 15:39 (UTC+3) by `python scripts/calibrate_fire_model.py` with the
+  default settings below (27 runs). The code was not committed yet: it was committed about 20 minutes later as
+  `4c9ebfd`, and the output records no commit.
+- Later commits (up to `5ef864e`) changed flame recording, input checks and the code structure. They are not
+  expected to change arrival times, but no rerun has checked that.
+- Before these numbers are quoted outside the team, rerun the sweep from a clean commit. The script now also
+  writes `sweep_meta.json` next to `sweep.csv`, with the code commit (`-dirty` for uncommitted code), the command
+  and every setting.
+
 - Parameters:
   - wind adjustment factor: 0.4, 0.5, 0.6;
   - tree-cover fuel: TU5, TL8, SH7, SH5;

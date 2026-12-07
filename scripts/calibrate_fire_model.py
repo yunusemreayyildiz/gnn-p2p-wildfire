@@ -14,7 +14,8 @@ observed fire nearly stops (suppression), which the model does not represent.
   area_ratio_k1 modelled / VIIRS burned area at overpass 1 (14.6 h, end of the first night)
 Ranked by mae_h. One fire, no hold-out: the result is a fit to Marmaris, not a validation.
 
-Outputs: data/processed/fire_model/calibration/sweep.csv (all runs, both weathers).
+Outputs: data/processed/fire_model/calibration/sweep.csv (all runs, both weathers) and sweep_meta.json (code
+commit, with "-dirty" for uncommitted code, the command and every setting), so a result can be reproduced.
 
 Usage:
   python scripts/calibrate_fire_model.py
@@ -23,7 +24,9 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import itertools
+import json
 import sys
 import time
 from dataclasses import dataclass
@@ -36,6 +39,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
+from fire_model.export import code_commit  # noqa: E402
 from fire_model.inputs import Grid, map_fuel, read_fuel_lookup, wind_at  # noqa: E402
 from fire_model.rothermel import Moisture, load_fuel_models  # noqa: E402
 from fire_model.spread import arrival_time, arrival_time_unsteady, surface_fire_grid  # noqa: E402
@@ -122,6 +126,13 @@ def sweep(lc, slope, aspect, base_lookup: dict, models: dict, moisture: Moisture
     return rows
 
 
+def sweep_meta(argv: list[str], settings: dict, n_runs: int) -> dict:
+    """Provenance of a sweep: code commit ("-dirty" = uncommitted changes, rerun from a clean commit before
+    quoting the result), UTC time, the command line and the resolved settings."""
+    return dict(code_commit=code_commit(), created_utc=dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+                command=" ".join(["python", "scripts/calibrate_fire_model.py", *argv]), n_runs=n_runs, **settings)
+
+
 def main() -> None:
     import rasterio
 
@@ -177,11 +188,16 @@ def main() -> None:
     a.out.mkdir(parents=True, exist_ok=True)
     df = pd.DataFrame(rows).sort_values("mae_h")
     df.to_csv(a.out / "sweep.csv", index=False)
+    meta = sweep_meta(sys.argv[1:], dict(
+        waf=a.waf, tree=a.tree, shrub=a.shrub, moisture=f"D{dead}L{live}", k_max=a.k_max, hourly_top=a.hourly_top,
+        t_run_end_h=win.t_run_end / 3600, stencil_radius=radius, fuel_lookup=fm["fuel_lookup"],
+        wind_source=fm["wind_source"], ignition_xy=[ip["x"], ip["y"]], t0_utc=cfg["ignition"]["t0_utc"]), len(rows))
+    (a.out / "sweep_meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     cols = ["weather", "waf", "tree", "shrub", "mae_h", "bias_h", "frac_inside", "iou_mean", "iou_k1",
             "area_ratio_k1", "unreached_frac"]
     print("\nbest 10 by arrival MAE:")
     print(df[cols].head(10).to_string(index=False, float_format=lambda v: f"{v:.3f}"))
-    print(f"-> {(a.out / 'sweep.csv').relative_to(ROOT)}")
+    print(f"-> {(a.out / 'sweep.csv').relative_to(ROOT)} (+ sweep_meta.json, code {meta['code_commit'][:12]})")
 
 
 if __name__ == "__main__":

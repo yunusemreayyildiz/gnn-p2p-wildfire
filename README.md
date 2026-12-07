@@ -163,6 +163,7 @@ Conventions: all times are in seconds from fire ignition; the train/val/test spl
 | Failure time definition (`t_fail_s` vs. arrival time, radiant-heat margin) | `fire_trace`, RQ1 |
 | Random-failure matching method and experiment grid size (about 1350 vs. 2700 runs) | RQ1, compute budget |
 | Telemetry sampling interval (LoRa duty-cycle constraints) | `network_telemetry` |
+| Dataset CRS (`EPSG:32635`, UTM 35N) confirmed for the Mugla pilot area | All spatial layers, `nodes` coordinates |
 
 Markers `TODO(decision)` in `schemas/schemas.yaml` track these.
 
