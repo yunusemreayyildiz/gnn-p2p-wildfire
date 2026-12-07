@@ -216,7 +216,7 @@ for v0 itself; it is now phase 6.
 | # | Task | Phase | Status |
 |---|---|---|---|
 | 1 | Skeleton, config, branch | 0 | done: `config.yaml`, `fire_model/` (rothermel, spread, inputs, export); merged into `main` (PR #1) |
-| 2 | Scott & Burgan table + Rothermel ROS + reference tests | 1 | done: `fuel_models.yaml` (8 models, SI) + `rothermel.py` (vectorised, SI); ROS, flame length and direction within 0.01 % of pyrothermel, intensity within 0.1 % (`tests/test_rothermel.py`) |
+| 2 | Scott & Burgan table + Rothermel ROS + reference tests | 1 | done: `fuel_models.yaml` (8 models, SI) + `rothermel.py` (vectorised, SI); ROS and flame length within 0.01 % of pyrothermel, direction within 0.01°, fireline and reaction intensity within 0.1 % (asserted in `tests/test_rothermel.py`) |
 | 3 | Elliptical spread + 16-neighbour Dijkstra + shape tests | 1 | done: `spread.py` (48-neighbour default, see phase 1 note) + `tests/test_spread.py` (circle, ellipse, slope, barriers, causality, bias bounds, Behave direction-of-interest); quick-look plot: `scripts/run_synthetic_spread.py` |
 | 4 | DEM, CORINE lookup, ERA5-Land wind, fixed moisture on one grid | 2 | done with WorldCover instead of CORINE (CLMS login): `fire_model/inputs.py` (grid, slope/aspect, fuel lookup, wind at t0) + `tests/test_inputs.py` |
 | 5 | Marmaris arrival-time GeoTIFF | 2 | done: `scripts/run_fire_model.py` -> `data/processed/fire_model/arrival_<weather>_30m.tif` + `quicklook_<weather>.png` (an older `arrival_30m.tif` is stale); v0 far too slow (see phase 2 note) |
