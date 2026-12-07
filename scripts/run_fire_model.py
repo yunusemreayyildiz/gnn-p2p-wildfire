@@ -11,7 +11,8 @@ Outputs (config `fire_model.output`, default data/processed/fire_model/):
   quicklook_<weather>.png     arrival time (h) with the reference burned-area outline and the nodes
 Weather (--weather or config `fire_model.weather`): constant = 10 m wind at t0; hourly = ERA5-Land wind at the
 ignition point, one value per hour (fire_model/spread.py, arrival_time_unsteady), run to `t_end_h`.
-Dataset (out_dir argument, default config `fire_model.export.out`): nodes/<deployment_id>.csv,
+Dataset (out_dir argument, default config `fire_model.export.out` + "_<weather>"; fire_id is config
+`fire_model.export.fire_id` + "_<weather>", so constant and hourly runs stay separate): nodes/<deployment_id>.csv,
 fire_trace.parquet (failure_model fire and matched random) and fire_run.json (code commit, settings) from
 fire_model/export.py, then checked with validate_dataset.py --fire-only (exit 1 on errors). --no-export skips it.
 A shape-only preview is printed: IoU with the reference at the time the modelled area equals the reference
@@ -19,7 +20,7 @@ area. It is not the validation (phase 5: VIIRS arrival intervals, timing).
 
 Usage:
   python scripts/run_fire_model.py
-  python scripts/run_fire_model.py data/processed/data_fire_v0
+  python scripts/run_fire_model.py data/processed/my_dataset   # explicit dataset directory, used as given
   python scripts/run_fire_model.py --waf 0.3 --moisture 2 2 --lookup my_lookup.csv
 """
 from __future__ import annotations
@@ -161,8 +162,8 @@ def main() -> None:
     if not a.no_export:
         settings = dict(wind_adjustment_factor=waf, moisture_scenario=f"D{dead}L{live}", fuel_lookup=lookup_path.name,
                         stencil_radius=radius, ignition_cell=list(ign), weather=wind_desc)
-        ds = a.out_dir if a.out_dir else ROOT / fm["export"]["out"]
-        nodes, failed = export(cfg, grid, t, flame, elev, codes, t_eq, ds, settings)
+        fire_id, ds = run_ids(fm["export"], weather, a.out_dir)
+        nodes, failed = export(cfg, grid, t, flame, elev, codes, t_eq, ds, settings, fire_id)
         n_err = validate_fire_only(ds)
     quicklook(grid, t, ign, ref, nodes, failed, out / f"quicklook_{weather}.png", weather)
     if n_err:
@@ -179,7 +180,16 @@ def hourly_wind(csv_path: Path, t_end_s: float):
     return breaks, [wind_at(csv_path, (b + e) / 2) for b, e in zip(breaks, ends)]
 
 
-def export(cfg, grid, t, flame, elev, codes, t_eq, ds: Path, settings: dict):
+def run_ids(ex: dict, weather: str, out_dir: Path | None = None) -> tuple[str, Path]:
+    """fire_id and dataset directory of a run: the weather mode is appended to both config values, so a constant
+    and an hourly run never share a fire_id (splits are per fire_id) or overwrite each other's dataset.
+    An explicit out_dir is used as given."""
+    fire_id = f"{ex['fire_id']}_{weather}"
+    ds = Path(out_dir) if out_dir else ROOT / f"{ex['out']}_{weather}"
+    return fire_id, ds
+
+
+def export(cfg, grid, t, flame, elev, codes, t_eq, ds: Path, settings: dict, fire_id: str):
     ex = cfg["fire_model"]["export"]
     d = ex["deployment"]
     if d.get("box"):
@@ -201,10 +211,10 @@ def export(cfg, grid, t, flame, elev, codes, t_eq, ds: Path, settings: dict):
         duration = t_eq
     else:
         duration = float(ex["duration"])
-    fire = fire_rows(nodes, grid, ex["fire_id"], t, flame, duration, float(ex.get("fail_margin_s", 0)))
+    fire = fire_rows(nodes, grid, fire_id, t, flame, duration, float(ex.get("fail_margin_s", 0)))
     rows = fire + random_rows(fire, int(ex.get("random_seed", 0)))
     info = dict(
-        fire_ids=[ex["fire_id"]], deployment_ids=[dep.deployment_id], status="v0, uncalibrated",
+        fire_ids=[fire_id], deployment_ids=[dep.deployment_id], status="v0, uncalibrated",
         description="Marmaris 2021 (Muğla), Rothermel surface fire + elliptical minimum-travel-time spread",
         crs=grid.crs, t0_utc=cfg["ignition"]["t0_utc"], ignition_xy=[ip["x"], ip["y"]],
         grid=dict(cell_size_m=grid.cell_size_m, origin_x=grid.origin_x, origin_y=grid.origin_y,
@@ -220,7 +230,7 @@ def export(cfg, grid, t, flame, elev, codes, t_eq, ds: Path, settings: dict):
     failed = np.array([r["t_fail_s"] is not None for r in fire])
     fl = [r["flame_length_m"] for r in fire if r["flame_length_m"] is not None]
     print(f"export: {len(nodes)} nodes ({dep.layout}, box {box[2] - box[0]:.0f} x {box[3] - box[1]:.0f} m), "
-          f"fire {ex['fire_id']} until {duration / 3600:.1f} h: {failed.sum()} nodes fail"
+          f"fire {fire_id} until {duration / 3600:.1f} h: {failed.sum()} nodes fail"
           + (f", flame length median {np.median(fl):.1f} m, max {max(fl):.1f} m" if fl else ""))
     print(f"export: -> {ds}: nodes/{dep.deployment_id}.csv, fire_trace.parquet ({len(rows)} rows), fire_run.json")
     return nodes, failed
