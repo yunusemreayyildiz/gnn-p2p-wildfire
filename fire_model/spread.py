@@ -222,7 +222,8 @@ def arrival_time_unsteady(fields, breaks_s, t_end_s: float, cell_size_m: float, 
 
     fields(i) -> (ros_head, dir_max_deg, lb, ...) valid on [breaks_s[i], breaks_s[i + 1]) (the last interval
     runs to t_end_s); extra tuple elements (e.g. heat per area) are passed on to on_step. breaks_s[0] must be 0.
-    on_step(i, new_cells_mask, fields_tuple, pred) is called after each interval, e.g. to record flame lengths.
+    on_step(i, new_cells_mask, fields_tuple, pred) is called after each interval, e.g. to record flame lengths;
+    new_cells_mask is exactly the cells with interval == i, so interval 0 includes the ignition cells.
     Returns (t, pred, interval): arrival time (inf beyond t_end_s), predecessor flat index (-1 for ignition
     and unreached cells), index of the interval in which each cell ignited (-1 unreached).
 
@@ -250,6 +251,7 @@ def arrival_time_unsteady(fields, breaks_s, t_end_s: float, cell_size_m: float, 
             raise ValueError(f"ignition cell {(r, c)} outside the grid or not burnable")
         t[r, c] = 0.0
         interval[r, c] = 0
+    ignited = interval == 0                          # reported as new in interval 0's on_step
     window = np.ones((2 * radius + 1, 2 * radius + 1), dtype=bool)
     prog_keys = np.zeros(0, dtype=np.int64)        # sorted keys b * size + c of moves in progress
     prog_vals = np.zeros(0)
@@ -265,7 +267,7 @@ def arrival_time_unsteady(fields, breaks_s, t_end_s: float, cell_size_m: float, 
         front = burned & binary_dilation(~burned & (ros > 0), structure=window)
         if not front.any():
             if on_step is not None:
-                on_step(i, np.zeros(shape, dtype=bool), f, pred)
+                on_step(i, ignited.copy() if i == 0 else np.zeros(shape, dtype=bool), f, pred)
             continue
         fr, fc = np.nonzero(front)
         reach = int(np.ceil((end - start) * ros.max() / cell_size_m)) + radius     # cells reachable by `end`
@@ -318,8 +320,8 @@ def arrival_time_unsteady(fields, breaks_s, t_end_s: float, cell_size_m: float, 
         order = np.argsort(keys)
         prog_keys, prog_vals = keys[order], np.minimum(p[order], 1.0)
         if on_step is not None:
-            full = np.zeros(shape, dtype=bool)
-            full[sub] = new.reshape(wr, wc)
+            full = ignited.copy() if i == 0 else np.zeros(shape, dtype=bool)
+            full[sub] |= new.reshape(wr, wc)
             on_step(i, full, f, pred)
     return t, pred, interval
 

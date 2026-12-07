@@ -257,3 +257,42 @@ def test_unsteady_cuts_at_t_end_and_follows_the_wind():
     assert (interval[np.isfinite(t)] <= 1).all() and (interval[c, c + 1:][np.isfinite(t[c, c + 1:])] == 0).all()
     with pytest.raises(ValueError):
         arrival_time_unsteady(fields, [10.0, 20.0], 100.0, 30.0, [(30, 30)])
+
+
+def test_on_step_reports_every_reached_cell_once_including_ignition():
+    """on_step masks are exactly interval == i, so flame recorded via on_step (as in run_fire_model.py
+    --weather hourly) has no NaN at reached cells -- in particular not at the ignition cells -- and with
+    constant fields equals the constant-weather flame."""
+    from fire_model.export import flame_length_at_arrival
+    from fire_model.spread import arrival_time_unsteady
+    ros, dmax, lb = _world()
+    heat = np.full(ros.shape, 5000.0)
+    ign = [(40, 10), (70, 70)]
+    breaks = [0.0, 600.0, 1800.0, 3600.0]
+    flame = np.full(ros.shape, np.nan)
+    masks = {}
+
+    def record(i, new, f, pred_now):
+        masks[i] = new.copy()
+        flame[new] = flame_length_at_arrival(*f, pred_now)[new]
+
+    t, pred, interval = arrival_time_unsteady(lambda i: (ros, dmax, lb, heat), breaks, 3600.0, 30.0, ign, 3,
+                                              on_step=record)
+    for i, m in masks.items():
+        assert (m == (interval == i)).all()
+    assert all(masks[0][rc] for rc in ign)
+    reached = np.isfinite(t)
+    assert not np.isnan(flame[reached]).any() and np.isnan(flame[~reached]).all()
+    _, ref_pred = arrival_time(ros, dmax, lb, 30.0, ign, 3, return_predecessors=True)
+    ref_flame = flame_length_at_arrival(ros, dmax, lb, heat, ref_pred)
+    for rc in ign:                                       # no predecessor: head-fire flame, as in constant mode
+        assert flame[rc] == pytest.approx(ref_flame[rc])
+    assert np.allclose(flame[reached], ref_flame[reached])
+
+    # ignition cell walled in: interval 0 has no front, but the ignition cell is still reported
+    walled = np.zeros_like(ros)
+    walled[40, 10] = 0.1
+    seen = {}
+    arrival_time_unsteady(lambda i: (walled, dmax, lb), [0.0, 600.0], 1200.0, 30.0, [(40, 10)], 3,
+                          on_step=lambda i, new, f, p: seen.setdefault(i, new.copy()))
+    assert seen[0][40, 10] and seen[0].sum() == 1 and not seen[1].any()
