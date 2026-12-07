@@ -9,7 +9,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from fire_model.inputs import (Grid, majority_to_grid, map_fuel, read_fuel_lookup, slope_aspect,  # noqa: E402
-                               warp_to_grid, wind_at)
+                               read_wind_series, warp_to_grid, wind_at)
 from fire_model.rothermel import load_fuel_models  # noqa: E402
 
 CELL = 30.0
@@ -65,6 +65,18 @@ def test_wind_at_interpolates_components(tmp_path):
     assert speed == pytest.approx(math.hypot(2, 2)) and direction == pytest.approx(225.0)
     with pytest.raises(ValueError):
         wind_at(p, 7200)
+
+
+def test_read_wind_series_cleans_the_csv(tmp_path):
+    # unsorted, a missing value and a repeated hour: same wind as the clean file
+    p = tmp_path / "w.csv"
+    p.write_text("t_s,u10,v10\n3600,0,4\n1800,,1\n0,4,0\n3600,9,9\n", encoding="utf-8")
+    df = read_wind_series(p)
+    assert df["t_s"].tolist() == [0, 3600] and df["u10"].tolist() == [4, 0]   # first of the repeated hour kept
+    assert wind_at(p, 1800) == pytest.approx((math.hypot(2, 2), 225.0))
+    p.write_text("t_s,u10,v10\n0,,\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="no rows"):
+        read_wind_series(p)
 
 
 def test_grid_from_config():

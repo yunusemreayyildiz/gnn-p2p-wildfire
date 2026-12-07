@@ -1,4 +1,4 @@
-"""scripts/run_fire_model.py: run identifiers and the dataset duration."""
+"""scripts/run_fire_model.py: run identifiers, the dataset duration and the hourly wind."""
 import sys
 from pathlib import Path
 
@@ -57,3 +57,32 @@ def test_export_duration_missing_raster_vs_fire_too_small():
     with pytest.raises(SystemExit) as e:
         rfm.export_duration("reference_area", ref, None, t, 30.0, None)
     assert "before it stops" in str(e.value) and "t_end_h" not in str(e.value)
+
+
+# --------------------------------------------------------------------------- hourly wind
+def _write(p, rows):
+    p.write_text("t_s,u10,v10\n" + "".join(f"{t},{u},{v}\n" for t, u, v in rows), encoding="utf-8")
+    return p
+
+
+def test_hourly_wind_uses_the_cleaned_series(tmp_path):
+    clean = [(-1800, 4, 0), (1800, 0, 4), (5400, -4, 0), (9000, 0, -4)]
+    messy = [clean[2], (3600, "", 1), clean[0], clean[3], clean[1], (5400, 9, 9)]   # unsorted, NaN, repeat
+    b_ref, w_ref = rfm.hourly_wind(_write(tmp_path / "clean.csv", clean), 7200.0)
+    breaks, winds = rfm.hourly_wind(_write(tmp_path / "messy.csv", messy), 7200.0)
+    assert breaks == b_ref == [0.0, 1800.0, 5400.0]                  # starts at 0 and increases
+    assert np.allclose(winds, w_ref)
+    mids = [900.0, 3600.0, 6300.0]
+    assert np.allclose(winds, [rfm.wind_at(tmp_path / "clean.csv", m) for m in mids])
+    from fire_model.spread import arrival_time_unsteady              # accepted by the spread model
+    ros = np.full((5, 5), 0.01)
+    arrival_time_unsteady(lambda i: (ros, winds[i][1], 1.0), breaks, 7200.0, 30.0, [(2, 2)], 1)
+
+
+def test_hourly_wind_rejects_a_run_beyond_the_series(tmp_path):
+    p = _write(tmp_path / "w.csv", [(-1800, 4, 0), (1800, 0, 4), (5400, -4, 0)])
+    with pytest.raises(SystemExit, match="t_end_h"):
+        rfm.hourly_wind(p, 7200.0)                                    # series ends at 1.5 h
+    late = _write(tmp_path / "late.csv", [(600, 4, 0), (4200, 0, 4)])
+    with pytest.raises(SystemExit, match="covers"):
+        rfm.hourly_wind(late, 3600.0)                                 # starts after ignition

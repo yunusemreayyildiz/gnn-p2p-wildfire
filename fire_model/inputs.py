@@ -118,17 +118,30 @@ def majority_to_grid(path: Path, grid: Grid, nodata: int = 0) -> np.ndarray:
 
 
 # --------------------------------------------------------------------------- wind
-def wind_at(csv_path: Path, t_s: float = 0.0) -> tuple[float, float]:
-    """10 m wind (speed m/s, direction FROM in degrees) at `t_s` seconds from ignition.
-
-    Reads the hourly series written by make_era5land_weather.py (columns t_s, u10, v10) and interpolates
-    the u/v components linearly in time.
-    """
+def read_wind_series(csv_path: Path):
+    """Hourly 10 m wind written by make_era5land_weather.py (columns t_s, u10, v10): rows with a missing value
+    dropped, sorted by t_s, one row per t_s (first kept)."""
     import pandas as pd
 
-    df = pd.read_csv(csv_path).dropna(subset=["t_s", "u10", "v10"]).sort_values("t_s")
-    if not df["t_s"].min() <= t_s <= df["t_s"].max():
-        raise ValueError(f"t_s = {t_s} outside the series {df['t_s'].min()}..{df['t_s'].max()}")
-    u = float(np.interp(t_s, df["t_s"], df["u10"]))
-    v = float(np.interp(t_s, df["t_s"], df["v10"]))
-    return float(np.hypot(u, v)), float(np.degrees(np.arctan2(-u, -v)) % 360.0)
+    df = pd.read_csv(csv_path).dropna(subset=["t_s", "u10", "v10"]).sort_values("t_s", kind="stable")
+    df = df.drop_duplicates(subset="t_s").reset_index(drop=True)
+    if df.empty:
+        raise ValueError(f"{csv_path}: no rows with t_s, u10 and v10")
+    return df
+
+
+def wind_from_series(df, t_s) -> tuple[np.ndarray, np.ndarray]:
+    """10 m wind (speed m/s, direction FROM in degrees) at time(s) `t_s`; u/v interpolated linearly in time."""
+    t = np.asarray(t_s, dtype=float)
+    lo, hi = float(df["t_s"].iloc[0]), float(df["t_s"].iloc[-1])
+    if t.size and not (lo <= t.min() and t.max() <= hi):
+        raise ValueError(f"t_s {t.min():g}..{t.max():g} outside the wind series {lo:g}..{hi:g}")
+    u = np.interp(t, df["t_s"], df["u10"])
+    v = np.interp(t, df["t_s"], df["v10"])
+    return np.hypot(u, v), np.degrees(np.arctan2(-u, -v)) % 360.0
+
+
+def wind_at(csv_path: Path, t_s: float = 0.0) -> tuple[float, float]:
+    """10 m wind (speed m/s, direction FROM in degrees) at `t_s` seconds from ignition (see read_wind_series)."""
+    s, d = wind_from_series(read_wind_series(csv_path), t_s)
+    return float(s), float(d)

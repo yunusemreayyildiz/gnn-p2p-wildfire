@@ -35,7 +35,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from fire_model.inputs import (Grid, majority_to_grid, map_fuel, read_fuel_lookup, slope_aspect,  # noqa: E402
-                               warp_to_grid, wind_at)
+                               read_wind_series, warp_to_grid, wind_at, wind_from_series)
 from fire_model.rothermel import Moisture, load_fuel_models  # noqa: E402
 from fire_model.export import (Deployment, deploy_nodes, fire_rows, flame_length_at_arrival,  # noqa: E402
                                random_rows, validate_fire_only, write_dataset)
@@ -173,13 +173,20 @@ def main() -> None:
 
 
 def hourly_wind(csv_path: Path, t_end_s: float):
-    """Interval starts (0, then every ERA5-Land hour after t0) and 10 m wind (speed, from) at each midpoint."""
-    import pandas as pd
+    """Interval starts (0, then every ERA5-Land hour after t0) and 10 m wind (speed, from) at each midpoint.
 
-    hours = pd.read_csv(csv_path)["t_s"].to_numpy(dtype=float)
+    Uses the cleaned series (read_wind_series: missing values dropped, sorted, unique t_s), so breaks always
+    increase; the series must cover [0, t_end_s]."""
+    df = read_wind_series(csv_path)
+    lo, hi = float(df["t_s"].iloc[0]), float(df["t_s"].iloc[-1])
+    if not (lo <= 0.0 and t_end_s <= hi):
+        raise SystemExit(f"{csv_path}: wind series covers {lo / 3600:g} .. {hi / 3600:g} h from ignition, the run "
+                         f"needs 0 .. {t_end_s / 3600:g} h (lower fire_model.t_end_h or extend the ERA5-Land download)")
+    hours = df["t_s"].to_numpy(dtype=float)
     breaks = [0.0] + [float(h) for h in hours if 0.0 < h < t_end_s]
     ends = breaks[1:] + [t_end_s]
-    return breaks, [wind_at(csv_path, (b + e) / 2) for b, e in zip(breaks, ends)]
+    speed, frm = wind_from_series(df, [(b + e) / 2 for b, e in zip(breaks, ends)])
+    return breaks, [(float(s), float(d)) for s, d in zip(speed, frm)]
 
 
 def run_ids(ex: dict, weather: str, out_dir: Path | None = None) -> tuple[str, Path]:
