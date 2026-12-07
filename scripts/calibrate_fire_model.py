@@ -26,6 +26,7 @@ import argparse
 import itertools
 import sys
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -44,6 +45,19 @@ from run_fire_model import build_inputs, hourly_wind, stencil_radius  # noqa: E4
 TREE, SHRUB = 10, 20          # WorldCover classes
 
 
+@dataclass
+class Window:
+    """VIIRS calibration window: arrival interval (lo, hi], first overpass per cell, overpass end times (s from t0),
+    last overpass k_max in the window, run end (s) and the VIIRS burned area at overpass 1 (ha)."""
+    lo: np.ndarray
+    hi: np.ndarray
+    first: np.ndarray
+    t_end_s: np.ndarray
+    k_max: int
+    t_run_end: float
+    viirs_area_k1_ha: float
+
+
 def window_metrics(t, lo, hi, first, t_end_s, k_max: int, t_run_end: float, cell: float,
                    viirs_area_k1_ha: float) -> dict:
     """Calibration-window metrics (see module docstring). t: arrival (s), inf/NaN = not reached."""
@@ -58,6 +72,54 @@ def window_metrics(t, lo, hi, first, t_end_s, k_max: int, t_run_end: float, cell
                 iou_mean=float(ov["iou"].mean()), iou_k1=float(ov["iou"].iloc[1]),
                 iou_kmax=float(ov["iou"].iloc[-1]), area_ratio_k1=area_k1 / viirs_area_k1_ha,
                 unreached_frac=float(np.isnan(t[obs]).mean()))
+
+
+def fuel_codes(lc: np.ndarray, base_lookup: dict, tree: str, shrub: str) -> np.ndarray:
+    """Fuel code grid with tree cover and shrubland mapped to `tree` and `shrub`, all other classes as in the lookup."""
+    lookup = dict(base_lookup)
+    lookup[TREE], lookup[SHRUB] = tree, shrub
+    return map_fuel(lc, lookup)
+
+
+def sweep(lc, slope, aspect, base_lookup: dict, models: dict, moisture: Moisture, moisture_label: str, cell: float,
+          ign, radius: int, wind_t0: tuple[float, float], hourly, win: Window, wafs, trees, shrubs,
+          hourly_top: int, log=print) -> list[dict]:
+    """Every (waf, tree, shrub) with constant wind at t0, then the best `hourly_top` of them (by mae_h) again with
+    hourly wind. hourly = (breaks, winds) from run_fire_model.hourly_wind; needed only when hourly_top > 0."""
+    if hourly_top > 0 and hourly is None:
+        raise ValueError("hourly_top > 0 needs the hourly wind (breaks, winds)")
+
+    def run(weather, waf, tree, shrub):
+        codes = fuel_codes(lc, base_lookup, tree, shrub)
+
+        def fields(speed, frm):
+            return surface_fire_grid(codes, models, moisture, wind_m_s=waf * speed, wind_from_deg=frm,
+                                     slope_deg=slope, aspect_deg=aspect)
+        tic = time.perf_counter()
+        if weather == "constant":
+            t = arrival_time(*fields(*wind_t0), cell, [ign], radius)
+            t = np.where(t <= win.t_run_end, t, np.inf)
+        else:
+            breaks, winds = hourly
+            t, _, _ = arrival_time_unsteady(lambda i: fields(*winds[i]), breaks, win.t_run_end, cell, [ign], radius)
+        m = window_metrics(t, win.lo, win.hi, win.first, win.t_end_s, win.k_max, win.t_run_end, cell,
+                           win.viirs_area_k1_ha)
+        row = dict(weather=weather, waf=waf, tree=tree, shrub=shrub, moisture=moisture_label, **m,
+                   seconds=round(time.perf_counter() - tic, 1))
+        log(f"  {weather:8s} WAF {waf:.2f} tree {tree:4s} shrub {shrub:4s}: MAE {m['mae_h']:5.1f} h, "
+            f"bias {m['bias_h']:+5.1f} h, IoU mean {m['iou_mean']:.3f}, area k1 x{m['area_ratio_k1']:.2f} "
+            f"({row['seconds']:.0f} s)")
+        return row
+
+    combos = list(itertools.product(wafs, trees, shrubs))
+    log(f"constant wind: {len(combos)} runs; window k <= {win.k_max} ({win.t_end_s[win.k_max] / 3600:.1f} h); "
+        f"moisture {moisture_label}")
+    rows = [run("constant", *c) for c in combos]
+    best = sorted(rows, key=lambda r: r["mae_h"])[:hourly_top]
+    if best:
+        log(f"hourly wind: best {len(best)} of the constant runs")
+        rows += [run("hourly", r["waf"], r["tree"], r["shrub"]) for r in best]
+    return rows
 
 
 def main() -> None:
@@ -97,8 +159,8 @@ def main() -> None:
     t_end_s = (pd.to_datetime(ovp["t_end_utc"]) - t0).dt.total_seconds().to_numpy()
     if not 1 <= a.k_max < len(t_end_s):
         raise SystemExit(f"--k-max must be in 1..{len(t_end_s) - 1}")
-    t_run_end = float(t_end_s[a.k_max]) + 3600.0
-    viirs_k1 = float(ovp["cum_cells_ha"].iloc[1])
+    win = Window(lo, hi, first, t_end_s, a.k_max, float(t_end_s[a.k_max]) + 3600.0,
+                 float(ovp["cum_cells_ha"].iloc[1]))
 
     ip = cfg["ignition"]["point"]
     ign = grid.cell_of(ip["x"], ip["y"])
@@ -106,41 +168,11 @@ def main() -> None:
     wind_csv = ROOT / fm["wind_source"]
     ws10, wd10 = wind_at(wind_csv, 0.0)
     # hourly wind only when hourly runs are asked for: a constant-only sweep must not need the full series
-    breaks, winds = hourly_wind(wind_csv, t_run_end) if a.hourly_top > 0 else (None, None)
+    hourly = hourly_wind(wind_csv, win.t_run_end) if a.hourly_top > 0 else None
 
-    def codes_for(tree, shrub):
-        lookup = dict(base_lookup)
-        lookup[TREE], lookup[SHRUB] = tree, shrub
-        return map_fuel(lc, lookup)
-
-    def run(weather, waf, tree, shrub):
-        codes = codes_for(tree, shrub)
-
-        def fields(speed, frm):
-            return surface_fire_grid(codes, models, moisture, wind_m_s=waf * speed, wind_from_deg=frm,
-                                     slope_deg=slope, aspect_deg=aspect)
-        tic = time.perf_counter()
-        if weather == "constant":
-            t = arrival_time(*fields(ws10, wd10), cell, [ign], radius)
-            t = np.where(t <= t_run_end, t, np.inf)
-        else:
-            t, _, _ = arrival_time_unsteady(lambda i: fields(*winds[i]), breaks, t_run_end, cell, [ign], radius)
-        m = window_metrics(t, lo, hi, first, t_end_s, a.k_max, t_run_end, cell, viirs_k1)
-        row = dict(weather=weather, waf=waf, tree=tree, shrub=shrub, moisture=f"D{dead}L{live}", **m,
-                   seconds=round(time.perf_counter() - tic, 1))
-        print(f"  {weather:8s} WAF {waf:.2f} tree {tree:4s} shrub {shrub:4s}: MAE {m['mae_h']:5.1f} h, "
-              f"bias {m['bias_h']:+5.1f} h, IoU mean {m['iou_mean']:.3f}, area k1 x{m['area_ratio_k1']:.2f} "
-              f"({row['seconds']:.0f} s)", flush=True)
-        return row
-
-    combos = list(itertools.product(a.waf, a.tree, a.shrub))
-    print(f"constant wind: {len(combos)} runs; window k <= {a.k_max} ({t_end_s[a.k_max] / 3600:.1f} h); "
-          f"moisture D{dead}L{live}")
-    rows = [run("constant", *c) for c in combos]
-    best = sorted(rows, key=lambda r: r["mae_h"])[:a.hourly_top]
-    if best:
-        print(f"hourly wind: best {len(best)} of the constant runs")
-        rows += [run("hourly", r["waf"], r["tree"], r["shrub"]) for r in best]
+    rows = sweep(lc, slope, aspect, base_lookup, models, moisture, f"D{dead}L{live}", cell, ign, radius,
+                 (ws10, wd10), hourly, win, a.waf, a.tree, a.shrub, a.hourly_top,
+                 log=lambda msg: print(msg, flush=True))
 
     a.out.mkdir(parents=True, exist_ok=True)
     df = pd.DataFrame(rows).sort_values("mae_h")

@@ -226,6 +226,6 @@ for v0 itself; it is now phase 6.
 | 9 | `run_fire_model.py` + CI job | 4 | done: one command writes and validates the dataset; CI validates a synthetic dataset |
 | 10 | Hand over `data_fire_v0_<weather>/` | 4 | waiting: decisions in row 13 and the weather mode, then regenerate from a clean commit (current files use v0 settings, see phase 6) |
 | 11 | v0 validation note (IoU, arrival error, ROS check) | 5 | done: `docs/fire-model-v0-validation.md` + `scripts/evaluate_fire_model.py`; hourly wind added |
-| 12 | Calibration sweep (wind adjustment factor × fuels) | 6 | first pass done: `scripts/calibrate_fire_model.py`; best: hourly wind, tree cover SH5, window MAE 2.6 h |
+| 12 | Calibration sweep (wind adjustment factor × fuels) | 6 | first pass done: `scripts/calibrate_fire_model.py` + `tests/test_calibrate_fire_model.py`; best: hourly wind, tree cover SH5, window MAE 2.6 h |
 | 13 | Decide tree-cover fuel and end rule | 6 | open (see phase 6) |
 | 14 | Hold-out run on Milas 2021 | 6 | not started |
