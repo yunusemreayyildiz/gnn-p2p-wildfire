@@ -1,0 +1,60 @@
+grid:
+  crs: EPSG:32635
+  cell_size_m: 30
+  origin_x: 597030.0   # sol üst köşe
+  origin_y: 4081800.0
+  nrows: 755
+  ncols: 723
+reference:
+  # Own Sentinel-2 dNBR burned polygon (scripts/make_burned_polygon.py, dNBR > 0.1, 20 m), licence-clean.
+  # Previous reference: ITU earth3bee dNBR (data/marmaris_2021.geojson), licence not cleared; IoU 0.922 with this one.
+  source: "own Sentinel-2 L2A dNBR > 0.1, 2021-07-23 / 2021-08-12, 20 m"
+  path: data/processed/burned_area/s2_burned_2021.gpkg
+  burn_fraction_threshold: 0.5   # sensitivity: 0.3, 0.7
+ignition:
+  # t = 0 for every time in seconds from ignition (schemas/schemas.yaml). See docs/data-sources.md, 2.2.
+  # Last clear SEVIRI scan without fire; first SEVIRI detection 10:25 UTC (753 MW), first VIIRS 10:43 UTC.
+  t0_utc: "2021-07-29T10:10:00Z"
+  status: provisional            # confirm the lower bound with OGM / press reports
+  uncertainty: "at most 15 min later (10:25 UTC); earlier by an unknown amount"
+  point:
+    # Upwind (NW) end of the first VIIRS cluster (S-NPP 10:43 UTC, 23 nominal/high pixels over ~3 x 2.7 km):
+    # mean of the 3 detections furthest towards 311°, the 10 UTC wind direction (Open-Meteo, 3 m/s, gusts 8 m/s).
+    # The fire had grown downwind for ~30 min, so the cluster centroid is biased away from the ignition.
+    # Alternative: cluster centroid x=609338, y=4076127 (854 m SE). Inside the burned polygon; WorldCover: shrubland.
+    x: 608670.0                  # EPSG:32635 (grid.crs)
+    y: 4076660.0
+    lon: 28.21860
+    lat: 36.82958
+    status: provisional          # confirm with OGM / press reports
+    uncertainty_m: 1000          # ~2.5 VIIRS pixels; covers the centroid alternative
+fire_model:
+  # v0 run (scripts/run_fire_model.py): uncalibrated; constant or hourly weather (`weather`). See docs/fire-model-roadmap.md.
+  dem: [data/raw/dem/Copernicus_DSM_COG_10_N36_00_E028_00_DEM.tif, data/raw/dem/Copernicus_DSM_COG_10_N37_00_E028_00_DEM.tif]
+  land_cover: data/raw/worldcover/worldcover_2020_v100_N36E027_aoi.tif
+  fuel_lookup: fire_model/fuel_lookup_worldcover.csv   # provisional until CORINE / OGM stand maps
+  moisture_scenario: [1, 1]      # Scott & Burgan D1L1; ERA5-Land at t0: 33 °C, RH 31 % (very dry dead fuel)
+  wind_source: data/processed/era5land/ignition_point.csv   # hourly 10 m wind at the ignition point (constant weather uses the value at t0)
+  wind_adjustment_factor: 0.4    # 10 m -> midflame; provisional, open question (literature report, "Birim kuralları")
+  stencil_radius: 4              # 48 neighbours (fire_model/spread.py)
+  weather: constant              # constant (wind at t0) or hourly (ERA5-Land at the ignition point)
+  t_end_h: 168                   # hourly runs: simulated time (last VIIRS overpass ~158 h)
+  output: data/processed/fire_model
+  export:
+    # Phase 3 (fire_model/export.py): nodes/<deployment_id>.csv and fire_trace.parquet
+    # run_fire_model.py appends "_<weather>" to out and fire_id (e.g. data_fire_v0_hourly, MAR2021_v0_hourly)
+    out: data/processed/data_fire_v0   # hand-over directory (git-ignored)
+    fire_id: MAR2021_v0
+    event_id: MAR2021              # the real fire; all its fire_ids (weather variants) go in one split
+    duration: reference_area     # seconds, or reference_area = when the modelled area equals the reference
+    fail_margin_s: 0             # t_fail_s = t_arrival_s - margin (open decision, schemas.yaml)
+    random_seed: 0
+    deployment:                  # provisional: format and ownership to be agreed with the network owner
+      id: D1
+      layout: grid               # grid | random
+      spacing_m: 1000            # grid
+      n_nodes: 100               # random
+      seed: 0
+      box: null                  # [xmin, ymin, xmax, ymax]; null = reference burned-area bounds + margin_m
+      margin_m: 1000
+      sink_xy: null              # [x, y]; null = node furthest from the ignition point

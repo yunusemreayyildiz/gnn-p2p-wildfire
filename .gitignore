@@ -1,2 +1,15 @@
 #datas
 data/*
+
+# secrets (API keys)
+.env
+
+# Python bytecode cache
+__pycache__/
+*.pyc
+
+# editor settings (machine-specific paths)
+.vscode/
+
+#claude code (personal settings and agents)
+.claude/

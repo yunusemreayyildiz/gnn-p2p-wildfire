@@ -150,3 +150,85 @@ def test_warnings_pass_normally_and_fail_with_strict(data):
     assert rep.checks("warning") == {"unused-deployment"} and not rep.checks("error")
     assert vd.main([str(data)]) == 0
     assert vd.main([str(data), "--strict"]) == 1
+
+
+# ------------------------------------------------------------------ --fire-only
+
+
+@pytest.fixture()
+def fire_data(data):
+    """Fire-model output only: nodes/ and fire_trace.parquet, no manifest, telemetry or labels."""
+    import shutil
+    (data / "scenario_manifest.parquet").unlink()
+    shutil.rmtree(data / "network_telemetry")
+    shutil.rmtree(data / "link_failure_labels", ignore_errors=True)
+    return data
+
+
+def run_fire_only(data_dir):
+    rep = vd.Report()
+    vd.validate(data_dir, rep, fire_only=True)
+    return rep
+
+
+def test_fire_only_output_fails_full_mode(fire_data):
+    assert run(fire_data).checks("error") == {"missing-file"}
+    assert vd.main([str(fire_data)]) == 1
+
+
+def test_fire_only_clean(fire_data):
+    rep = run_fire_only(fire_data)
+    assert rep.issues == {}
+    assert any("telemetry and label checks skipped" in line for line in rep.info)
+    assert vd.main([str(fire_data), "--fire-only", "--strict"]) == 0
+
+
+def test_fire_only_on_full_dataset_ignores_telemetry(data):
+    (data / f"network_telemetry/{RAND}.parquet").rename(data / "network_telemetry/GHOST.parquet")
+    assert run(data).checks("error") >= {"orphan-telemetry-file", "missing-telemetry"}
+    assert run_fire_only(data).issues == {}
+
+
+def test_fire_only_with_manifest_uses_manifest_coverage(data):
+    import shutil
+    shutil.rmtree(data / "network_telemetry")
+    assert run_fire_only(data).issues == {}
+    def f(d):
+        d.loc[d.scenario_id == RAND, "split"] = "test"
+        return d
+    mutate(data, "scenario_manifest.parquet", "scenario_manifest", f)
+    assert "split-leakage" in run_fire_only(data).checks("error")
+
+
+@pytest.mark.parametrize("required", ["fire_trace.parquet", "nodes"])
+def test_fire_only_still_requires_nodes_and_fire_trace(fire_data, required):
+    import shutil
+    p = fire_data / required
+    shutil.rmtree(p) if p.is_dir() else p.unlink()
+    assert run_fire_only(fire_data).checks("error") == {"missing-file"}
+
+
+def test_fire_only_missing_and_extra_rows(fire_data):
+    mutate(fire_data, "fire_trace.parquet", "fire_trace", lambda d: d[~((d.fire_id == "F02") & (d.node_id == 2))])
+    assert "fire-trace-missing" in run_fire_only(fire_data).checks("error")
+
+
+def test_fire_only_unknown_and_unused_deployment(fire_data):
+    def f(d):
+        extra = d[d.node_id == 1].assign(deployment_id="D7")
+        return pd.concat([d, extra], ignore_index=True)
+    mutate(fire_data, "fire_trace.parquet", "fire_trace", f)
+    text = (fire_data / "nodes/D1.csv").read_text().replace("D1,", "D9,")
+    (fire_data / "nodes/D9.csv").write_text(text)
+    rep = run_fire_only(fire_data)
+    assert {"unknown-deployment", "fire-trace-extra"} <= rep.checks("error")
+    assert "unused-deployment" in rep.checks("warning")
+
+
+def test_fire_only_row_checks_still_run(fire_data):
+    def f(d):
+        d.loc[(d.failure_model == "random") & (d.node_id == 1), "t_arrival_s"] = 400.0
+        d.loc[(d.failure_model == "fire") & (d.node_id == 2), "t_fail_s"] = -5.0
+        return d
+    mutate(fire_data, "fire_trace.parquet", "fire_trace", f)
+    assert {"random-has-fire-fields", "negative-value"} <= run_fire_only(fire_data).checks("error")
