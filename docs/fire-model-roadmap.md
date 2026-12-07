@@ -2,7 +2,7 @@
 
 - Owner: fire model and environment data
 - Horizon: about 4 weeks
-- Status: draft (2026-12-05); checklist updated 2026-12-06
+- Status: draft (2026-12-05); checklist updated 2026-12-07
 - Data sources: see [`data-sources.md`](data-sources.md)
 
 ## Goal
@@ -189,10 +189,14 @@ Also:
      (reconstruction mode; final-area IoU is then no longer a validation), or a physical slow-down
      (hourly fuel moisture, suppression).
 - Hold-out: Milas 2021, before any claim of predictive skill.
+- Hand-over: `data/processed/data_fire_v0/` was written at commit `4ad983a` with the v0 settings (tree cover TU5,
+  constant wind, reference-area cut at 63.1 h), which run about 3–4 times too slow on day 1. Regenerate it from a
+  clean commit once decisions 1 and 2 are made, and hand that version over instead.
 
 ## Out of scope for v0
 
-Crown fire, suppression, hourly moisture, OGM fuel data, NDMI live fuel moisture, calibration.
+Crown fire, suppression, hourly moisture, OGM fuel data, NDMI live fuel moisture. Calibration was out of scope
+for v0 itself; it is now phase 6.
 
 ## Risks
 
@@ -215,5 +219,8 @@ Crown fire, suppression, hourly moisture, OGM fuel data, NDMI live fuel moisture
 | 7 | `fire_trace` export (fire + matched random) | 3 | done: `fire_model/export.py` + `tests/test_export.py`; Marmaris v0 written by `run_fire_model.py` |
 | 8 | Validator option A or B agreed and implemented | 4 | option A implemented: `--fire-only` (PR `feat/validator-fire-only`, team review pending) |
 | 9 | `run_fire_model.py` + CI job | 4 | done: one command writes and validates the dataset; CI validates a synthetic dataset |
-| 10 | Hand over `data_fire_v0/` | 4 | ready in `data/processed/data_fire_v0/`; hand over after the validator PR is merged |
+| 10 | Hand over `data_fire_v0/` | 4 | waiting: validator PR to merge, then regenerate with the phase 6 settings (current files use v0 settings, see phase 6) |
 | 11 | v0 validation note (IoU, arrival error, ROS check) | 5 | done: `docs/fire-model-v0-validation.md` + `scripts/evaluate_fire_model.py`; hourly wind added |
+| 12 | Calibration sweep (wind adjustment factor × fuels) | 6 | first pass done: `scripts/calibrate_fire_model.py`; best: hourly wind, tree cover SH5, window MAE 2.6 h |
+| 13 | Decide tree-cover fuel and end rule | 6 | open (see phase 6) |
+| 14 | Hold-out run on Milas 2021 | 6 | not started |
