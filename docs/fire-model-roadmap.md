@@ -38,6 +38,7 @@ with zero errors. The rest of the team can then work on real fire-driven failure
 
 - Branch `feat/fire-model-core`; one small PR per phase. `main` stays green.
   The data pipeline, validation references and fuel table were done on `feat/fire-trace-mock`.
+  Both branches and `feat/validator-fire-only` are merged into `main` (PR #1, 2026-12-07) and deleted.
 
 ## Phase 1: core model on a synthetic world (week 1)
 
@@ -142,7 +143,7 @@ Also:
 
 **Done when:** the validator reports 0 errors and `data_fire_v0_<weather>/` is handed to the network owner.
 
-**As built (2026-12-06).** Option A: `validate_dataset.py --fire-only` (separate PR, `feat/validator-fire-only`).
+**As built (2026-12-06).** Option A: `validate_dataset.py --fire-only` (branch `feat/validator-fire-only`, merged into `main` with PR #1 on 2026-12-07).
 
 - `python scripts/run_fire_model.py [out_dir]` runs the model, writes the dataset (default
   `data/processed/data_fire_v0_<weather>/`, git-ignored) and validates it with `--fire-only`. It exits with 1 on errors.
@@ -214,16 +215,16 @@ for v0 itself; it is now phase 6.
 
 | # | Task | Phase | Status |
 |---|---|---|---|
-| 1 | Skeleton, config, branch | 0 | done: `config.yaml`, `fire_model/` (rothermel, spread, inputs, export), `feat/fire-model-core` |
+| 1 | Skeleton, config, branch | 0 | done: `config.yaml`, `fire_model/` (rothermel, spread, inputs, export); merged into `main` (PR #1) |
 | 2 | Scott & Burgan table + Rothermel ROS + reference tests | 1 | done: `fuel_models.yaml` (8 models, SI) + `rothermel.py` (vectorised, SI); ROS, flame length and direction within 0.01 % of pyrothermel, intensity within 0.1 % (`tests/test_rothermel.py`) |
 | 3 | Elliptical spread + 16-neighbour Dijkstra + shape tests | 1 | done: `spread.py` (48-neighbour default, see phase 1 note) + `tests/test_spread.py` (circle, ellipse, slope, barriers, causality, bias bounds, Behave direction-of-interest); quick-look plot: `scripts/run_synthetic_spread.py` |
 | 4 | DEM, CORINE lookup, ERA5-Land wind, fixed moisture on one grid | 2 | done with WorldCover instead of CORINE (CLMS login): `fire_model/inputs.py` (grid, slope/aspect, fuel lookup, wind at t0) + `tests/test_inputs.py` |
 | 5 | Marmaris arrival-time GeoTIFF | 2 | done: `scripts/run_fire_model.py` -> `data/processed/fire_model/arrival_<weather>_30m.tif` + `quicklook_<weather>.png` (an older `arrival_30m.tif` is stale); v0 far too slow (see phase 2 note) |
 | 6 | Deployment generator + `nodes` export | 3 | done: `fire_model/export.py` (grid / random, seeded, one sink); format and ownership still to agree with the network owner |
 | 7 | `fire_trace` export (fire + matched random) | 3 | done: `fire_model/export.py` + `tests/test_export.py`; Marmaris v0 written by `run_fire_model.py` |
-| 8 | Validator option A or B agreed and implemented | 4 | option A implemented: `--fire-only` (PR `feat/validator-fire-only`, team review pending) |
+| 8 | Validator option A or B agreed and implemented | 4 | done: option A, `--fire-only`, merged into `main` (PR #1) |
 | 9 | `run_fire_model.py` + CI job | 4 | done: one command writes and validates the dataset; CI validates a synthetic dataset |
-| 10 | Hand over `data_fire_v0_<weather>/` | 4 | waiting: validator PR to merge, then regenerate with the phase 6 settings (current files use v0 settings, see phase 6) |
+| 10 | Hand over `data_fire_v0_<weather>/` | 4 | waiting: decisions in row 13 and the weather mode, then regenerate from a clean commit (current files use v0 settings, see phase 6) |
 | 11 | v0 validation note (IoU, arrival error, ROS check) | 5 | done: `docs/fire-model-v0-validation.md` + `scripts/evaluate_fire_model.py`; hourly wind added |
 | 12 | Calibration sweep (wind adjustment factor × fuels) | 6 | first pass done: `scripts/calibrate_fire_model.py`; best: hourly wind, tree cover SH5, window MAE 2.6 h |
 | 13 | Decide tree-cover fuel and end rule | 6 | open (see phase 6) |
