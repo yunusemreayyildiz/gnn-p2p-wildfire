@@ -163,5 +163,38 @@ Reading:
   (8,586 ha at 50 h). Cells VIIRS first saw on day 2 or later burn early, which gives the −13 h signed error.
 - For the network model this means that every fire failure falls in the first day. Lead-time results on this
   dataset describe a fast fire. A per-cell clamp of arrival times to the VIIRS intervals, or the physical slow-down
-  planned for v1, would spread the failures over the real three days.
+  planned for v1, would spread the failures over the real three days. The time warp below does it first.
 - Run with the deployment of `config.yaml` (grid, 1 km): 239 nodes, 120 fail (all inside the mask).
+
+## Time warp to the VIIRS area growth (2026-12-14)
+
+Hand-over setting since 2026-12-14 (`time_warp: viirs_area`, `fire_model/timewarp.py`). Each arrival time is mapped
+to the time at which the observed fire had burned the same fraction of its final area: VIIRS cumulative area at each
+overpass, linear in between. Where and in which order cells burn stays as modelled; only the clock changes.
+Reproduce:
+
+```bash
+python scripts/run_fire_model.py                     # writes arrival_hourly_refmask_30m.tif and ..._warp_30m.tif
+python scripts/evaluate_fire_model.py --runs data/processed/fire_model/arrival_hourly_refmask_warp_30m.tif \
+    data/processed/fire_model/arrival_hourly_refmask_30m.tif --out data/processed/fire_model/validation_warp
+```
+
+| Metric | Reference mask | Mask + time warp |
+|---|---|---|
+| Area after 12 h / 24 h / 48 h | 6,561 / 12,193 / 12,193 ha | 6,131 / 8,442 / 9,623 ha |
+| Overpass IoU, mean | 0.76 | 0.80 |
+| Arrival error vs VIIRS: MAE / median / signed mean | 13.5 / 0.0 / −13.2 h | 10.0 / 0.5 / −0.5 h |
+| Cells inside / late / early | 50 / 11 / 39 % | 48 / 21 / 31 % |
+| Front speed: median / p90 (m/min) | 10.3 / 25.0 | 3.9 / 15.6 |
+| Fire failures (239 nodes, 120 fail): first 24 h / after 24 h | 120 / 0 | 83 / 37 (last at 152.5 h) |
+
+Reading:
+
+- The warp removes the overall bias (−13.2 h → −0.5 h) and spreads the node failures over the observed six days.
+  The median front speed, 3.9 m/min, is now close to the Milas 2021 mean (4.9 m/min).
+- It cannot fix the order: 52 % of the cells are still outside their VIIRS interval, now in both directions
+  (21 % late, 31 % early). Those are places the model reaches earlier or later than its neighbours in the real fire.
+  A per-cell clamp to the VIIRS intervals would address them.
+- The growth curve comes from the same VIIRS data, so these arrival errors are no longer a validation. The
+  model's predictive skill is measured only on Milas 2021 without the mask and the warp.
+- Flame lengths are still those of the unwarped run (the fire behaviour at arrival), not recomputed for the new times.

@@ -200,6 +200,9 @@ Also:
     (hourly fuel moisture, suppression) is the v1 path, together with the Milas hold-out.
   - Result (2026-12-14): see the reconstruction section of the validation note. The fire fills the mask by about
     24 h, while the real fire grew until about day 3, so day 2+ cells burn early.
+  - Time warp (2026-12-14, `time_warp: viirs_area`): arrival times are stretched so the area growth follows the
+    VIIRS cumulative area. Signed arrival bias −13.2 h → −0.5 h; node failures now spread over 0–152 h. A per-cell
+    clamp to the VIIRS intervals is the next step if the remaining order errors matter.
 - Hold-out: Milas 2021, before any claim of predictive skill.
 - Hand-over: `data/processed/data_fire_v0/` was written at commit `4ad983a` with the v0 settings (tree cover TU5,
   constant wind, reference-area cut at 63.1 h), which run about 3–4 times too slow on day 1. Regenerate it from a
@@ -232,7 +235,7 @@ for v0 itself; it is now phase 6.
 | 7 | `fire_trace` export (fire + matched random) | 3 | done: `fire_model/export.py` + `tests/test_export.py`; Marmaris v0 written by `run_fire_model.py` |
 | 8 | Validator option A or B agreed and implemented | 4 | done: option A, `--fire-only`, merged into `main` (PR #1) |
 | 9 | `run_fire_model.py` + CI job | 4 | done: one command writes and validates the dataset; CI validates a synthetic dataset |
-| 10 | Hand over `data_fire_v0_<weather>/` | 4 | in progress: settings decided (hourly, reference mask, 2026-12-14); regenerate `data_fire_v0_hourly/` from a clean commit and hand it over |
+| 10 | Hand over `data_fire_v0_<weather>/` | 4 | in progress: `data_fire_v0_hourly/` regenerated from a clean commit with hourly wind, reference mask and time warp (2026-12-14); to be sent |
 | 11 | v0 validation note (IoU, arrival error, ROS check) | 5 | done: `docs/fire-model-v0-validation.md` + `scripts/evaluate_fire_model.py`; hourly wind added |
 | 12 | Calibration sweep (wind adjustment factor × fuels) | 6 | first pass done: `scripts/calibrate_fire_model.py` + `tests/test_calibrate_fire_model.py`; best: hourly wind, tree cover SH5, window MAE 2.6 h (reproduced at `7da7a2f`) |
 | 13 | Decide tree-cover fuel and end rule | 6 | done: fuel SH5, provisional (2026-12-07); end rule reference mask + 60 m, weather hourly (2026-12-14) |
