@@ -123,16 +123,20 @@ def at_time(point: pd.DataFrame, t: pd.Timestamp) -> pd.Series:
 
 
 def main() -> None:
-    import yaml
+    import sys
+    sys.path.insert(0, str(ROOT))
+    from fire_model.config import load_config, processed_dir, raw_dir
 
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--src", type=Path, default=ROOT / "data/raw/era5land")
-    ap.add_argument("--out", type=Path, default=ROOT / "data/processed/era5land")
-    ap.add_argument("--config", type=Path, default=ROOT / "config.yaml")
+    ap.add_argument("--config", type=Path, default=ROOT / "config.yaml", help="fire config (default: Marmaris)")
+    ap.add_argument("--src", type=Path, help="default: <paths.raw>/era5land")
+    ap.add_argument("--out", type=Path, help="default: <paths.processed>/era5land")
     ap.add_argument("--t0", help="ignition time (UTC, ISO 8601) (default: ignition.t0_utc in --config; 'none' to skip)")
     a = ap.parse_args()
 
-    cfg = yaml.safe_load(a.config.read_text(encoding="utf-8"))
+    cfg = load_config(a.config)
+    a.src = a.src or raw_dir(cfg, "era5land")
+    a.out = a.out or processed_dir(cfg, "era5land")
     ign = cfg.get("ignition") or {}
     if a.t0 is None:
         a.t0 = ign.get("t0_utc")

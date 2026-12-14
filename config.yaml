@@ -1,3 +1,18 @@
+# The fire this config describes. Another fire has its own overlay (configs/<fire>.yaml, `base: ../config.yaml`)
+# that overrides event, paths, grid, reference, ignition and the fire-model data paths (fire_model/config.py).
+event:
+  id: MAR2021
+  name: marmaris_2021                # file-name stem (e.g. effis_<name>.gpkg)
+  effis_id: "51942"                  # EFFIS burnt-area polygon: the AOI of every download (fetch_data.py)
+  window: ["2021-07-28", "2021-08-12"]          # FIRMS, Open-Meteo, EFFIS FIREDATE check
+  seviri_window: ["2021-07-28", "2021-08-05"]   # day before first VIIRS detection to last VIIRS activity; also CERRA
+  s2_windows:                                   # Sentinel-2 L2A pre- and post-fire scene search (dNBR)
+    pre: "2021-07-01T00:00:00Z/2021-07-27T23:59:59Z"
+    post: "2021-08-10T00:00:00Z/2021-09-15T23:59:59Z"
+  era5land_months: ["07", "08"]
+paths:
+  raw: data/raw
+  processed: data/processed
 grid:
   crs: EPSG:32635
   cell_size_m: 30

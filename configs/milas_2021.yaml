@@ -1,0 +1,46 @@
+# Milas 2021 (Milas-Karacahisar, Muğla): hold-out fire, see docs/milas-holdout-plan.md.
+# Overlay of config.yaml (fire_model/config.py): only what differs from Marmaris is set here. The fire-model
+# settings (fuel lookup, moisture, wind adjustment factor, stencil) come from the base and stay frozen
+# (tag v0.1-calibrated).
+base: ../config.yaml
+
+event:
+  id: MIL2021
+  name: milas_2021
+  effis_id: "51941"              # FIREDATE 2021-07-31 00:26, FINALDATE 08-08, 16,157 ha (literature: 15,791 ha in total)
+  # Literature: 31 July - 11 August 2021 (literature report); 1-8 August (Coskuner & Bilgili 2022).
+  # Windows are wide on purpose; t0 is derived from SEVIRI / VIIRS, not from these dates.
+  window: ["2021-07-30", "2021-08-14"]
+  seviri_window: ["2021-07-30", "2021-08-12"]
+  s2_windows:
+    pre: "2021-07-01T00:00:00Z/2021-07-30T23:59:59Z"
+    post: "2021-08-15T00:00:00Z/2021-09-30T23:59:59Z"
+  era5land_months: ["07", "08"]
+
+paths:
+  raw: data/raw/milas_2021
+  processed: data/processed/milas_2021
+
+# Filled from the Milas inputs (docs/milas-holdout-plan.md, section 3); null until then.
+grid:
+  # Own dNBR polygon bounds (558500, 4094180, 581080, 4108700) + 3 km (Marmaris: 2.7-3.1 km), snapped to 30 m.
+  crs: EPSG:32635
+  cell_size_m: 30
+  origin_x: 555500.0
+  origin_y: 4111710.0
+  nrows: 685
+  ncols: 953
+reference:
+  source: "own Sentinel-2 L2A dNBR > 0.1, 20 m (make_burned_polygon.py)"
+  path: data/processed/milas_2021/burned_area/s2_burned_2021.gpkg
+ignition: null
+
+fire_model:
+  dem: [data/raw/milas_2021/dem/Copernicus_DSM_COG_10_N36_00_E027_00_DEM.tif, data/raw/milas_2021/dem/Copernicus_DSM_COG_10_N37_00_E027_00_DEM.tif]
+  land_cover: data/raw/milas_2021/worldcover/worldcover_2020_v100_N36E027_aoi.tif
+  wind_source: data/processed/milas_2021/era5land/ignition_point.csv
+  output: data/processed/milas_2021/fire_model
+  export:
+    out: data/processed/milas_2021/data_fire_v0
+    fire_id: MIL2021_v0
+    event_id: MIL2021

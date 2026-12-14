@@ -28,15 +28,13 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 from make_viirs_arrival import arrival_error, overpass_agreement  # noqa: E402
 
-FM = ROOT / "data/processed/fire_model"
-VIIRS = ROOT / "data/processed/viirs_arrival"
+from fire_model.config import load_config, processed_dir  # noqa: E402
 MILAS_ROS = (0.1, 23.5, 4.9)          # m/min: min, max, mean (Coskuner & Bilgili 2022)
 COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600"]     # categorical slots 1-4 (dataviz reference palette)
 INK, INK2, GRID = "#191919", "#666666", "#e6e6e6"
@@ -112,16 +110,21 @@ def evaluate(name: str, t: np.ndarray, ref: np.ndarray, lo: np.ndarray, hi: np.n
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--runs", type=Path, nargs="*",
-                    default=[p for p in (FM / "arrival_constant_30m.tif", FM / "arrival_hourly_30m.tif") if p.exists()])
-    ap.add_argument("--config", type=Path, default=ROOT / "config.yaml")
-    ap.add_argument("--out", type=Path, default=FM / "validation")
+                    default=None)
+    ap.add_argument("--config", type=Path, default=ROOT / "config.yaml", help="fire config (default: Marmaris)")
+    ap.add_argument("--out", type=Path, help="default: <fire_model.output>/validation")
     a = ap.parse_args()
     if not a.runs:
         raise SystemExit("no arrival rasters; run scripts/run_fire_model.py first")
 
-    cfg = yaml.safe_load(a.config.read_text(encoding="utf-8"))
+    cfg = load_config(a.config)
+    FM = ROOT / cfg["fire_model"]["output"]
+    VIIRS = processed_dir(cfg, "viirs_arrival")
+    if a.runs is None:
+        a.runs = [p for p in (FM / "arrival_constant_30m.tif", FM / "arrival_hourly_30m.tif") if p.exists()]
+    a.out = a.out or FM / "validation"
     cell = float(cfg["grid"]["cell_size_m"])
-    ref = read(ROOT / "data/processed/burned_area/ref_burn_fraction_30m.tif") >= \
+    ref = read(processed_dir(cfg, "burned_area") / "ref_burn_fraction_30m.tif") >= \
         float(cfg["reference"]["burn_fraction_threshold"])
     lo, hi = read(VIIRS / "arrival_interval.tif", 3), read(VIIRS / "arrival_interval.tif", 4)
     first = read(VIIRS / "first_overpass.tif").astype(int)
@@ -208,7 +211,7 @@ def plot_growth(png, results, tables, ovp, t_end_s, ref_ha, errors, cell):
     ax1.axhline(ref_ha, color=INK2, lw=1, ls="--")
     ax1.annotate(f"reference burned area {ref_ha:,.0f} ha", (0, ref_ha), xytext=(2, 4), textcoords="offset points",
                  color=INK2, fontsize=9)
-    ax1.set_xlabel("hours since ignition (t0 2021-07-29 10:10 UTC)", color=INK)
+    ax1.set_xlabel("hours since ignition (t0)", color=INK)
     ax1.set_ylabel("burned area (ha)", color=INK)
     ax1.set_title("Burned area over time", color=INK, loc="left")
     ax2.set_xlabel("hours since ignition (VIIRS overpass times)", color=INK)

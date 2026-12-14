@@ -1,10 +1,13 @@
-"""Download raw fire-model data for Marmaris 2021 (see docs/data-sources.md).
+"""Download raw fire-model data for one fire (see docs/data-sources.md).
 
-Only sources that need no account are handled here. Every source writes to
-data/raw/<source>/ and leaves a SOURCE.md next to the files.
+The fire comes from --config (default config.yaml = Marmaris 2021; e.g. configs/milas_2021.yaml): its `event`
+block gives the EFFIS polygon (the AOI of every download) and the date windows, `paths.raw` the directory.
+Every source writes to <paths.raw>/<source>/ and leaves a SOURCE.md next to the files. The global EFFIS layer
+is downloaded once to data/raw/effis/ and shared by all fires.
 
     python scripts/fetch_data.py all
     python scripts/fetch_data.py dem openmeteo s2
+    python scripts/fetch_data.py --config configs/milas_2021.yaml effis firms
 """
 from __future__ import annotations
 
@@ -18,13 +21,33 @@ import numpy as np
 import requests
 
 ROOT = Path(__file__).resolve().parents[1]
-RAW = ROOT / "data" / "raw"
-# AOI source: the EFFIS burnt-area polygon of the Marmaris fire (CC BY 4.0, no account), selected by its
-# EFFIS id so the AOI does not depend on a bbox. Fetched automatically on first use (fetch_effis).
-EFFIS_FIRE_ID = "51942"
-EFFIS_FIRE = RAW / "effis" / "effis_marmaris_2021.gpkg"
-WINDOW = ("2021-07-28", "2021-08-12")
+sys.path.insert(0, str(ROOT))
+from fire_model.config import load_config, raw_dir  # noqa: E402
+
+EFFIS_LAYER = ROOT / "data" / "raw" / "effis"     # the whole EFFIS layer, shared by all fires
 UTM = "EPSG:32635"
+# Set from the config's `event` block by set_event() (defaults: Marmaris 2021, config.yaml).
+# AOI source: the EFFIS burnt-area polygon of the fire (CC BY 4.0, no account), selected by its EFFIS id so the
+# AOI does not depend on a bbox. Fetched automatically on first use (fetch_effis).
+RAW = EFFIS_ID = EFFIS_FIRE = NAME = WINDOW = SEVIRI_WINDOW = CERRA_WINDOW = S2_WINDOWS = ERA5L_MONTHS = None
+
+
+def set_event(cfg: dict) -> None:
+    """Point the fetchers at the fire of `cfg` (its `event` and `paths.raw`)."""
+    global RAW, EFFIS_ID, EFFIS_FIRE, NAME, WINDOW, SEVIRI_WINDOW, CERRA_WINDOW, S2_WINDOWS, ERA5L_MONTHS
+    ev = cfg["event"]
+    RAW = raw_dir(cfg)
+    NAME = ev["name"]
+    EFFIS_ID = str(ev["effis_id"]) if ev.get("effis_id") is not None else None
+    EFFIS_FIRE = RAW / "effis" / f"effis_{NAME}.gpkg"
+    WINDOW = tuple(ev["window"])
+    SEVIRI_WINDOW = tuple(ev["seviri_window"])
+    CERRA_WINDOW = SEVIRI_WINDOW     # day before ignition to last VIIRS activity
+    S2_WINDOWS = dict(ev["s2_windows"])
+    ERA5L_MONTHS = list(ev["era5land_months"])
+
+
+set_event(load_config())
 
 
 def load_env(path: Path = ROOT / ".env") -> None:
@@ -117,7 +140,6 @@ def fetch_firms(bbox) -> None:
 
 # ------------------------------------------------------------- SEVIRI FRP (LSA SAF)
 SEVIRI_URL = "https://datalsasaf.lsasvcs.ipma.pt/PRODUCTS/MSG/FRP-PIXEL/HDF5"
-SEVIRI_WINDOW = ("2021-07-28", "2021-08-05")   # day before first VIIRS detection to last VIIRS activity
 
 
 def fetch_seviri(bbox) -> None:
@@ -211,7 +233,7 @@ def fetch_era5land(bbox) -> None:
     area = [round(n + ERA5L_PAD, 1), round(w - ERA5L_PAD, 1), round(s - ERA5L_PAD, 1), round(e + ERA5L_PAD, 1)]
     # One request per month: both months in one request exceed the CDS cost limit (403 "cost limits exceeded").
     client = None
-    for month in ("07", "08"):
+    for month in ERA5L_MONTHS:
         out = d / f"era5land_2021-{month}.nc"
         request = {
             "variable": ERA5L_VARS,
@@ -236,8 +258,8 @@ def fetch_era5land(bbox) -> None:
                                  "reanalysis-era5-land?tab=download, accept the licence at the bottom, rerun.")
         print(f"  era5land: {out.name} {out.stat().st_size / 1e6:.1f} MB, area N,W,S,E = {area}")
     write_source(d, source="Copernicus CDS reanalysis-era5-land, hourly, 0.1°", dataset="reanalysis-era5-land",
-                 files="era5land_2021-07.nc, era5land_2021-08.nc (one request per month)",
-                 request=json.dumps(request | {"month": ["07", "08"], "day": "01-31", "time": "00-23h"}),
+                 files=", ".join(f"era5land_2021-{m}.nc" for m in ERA5L_MONTHS) + " (one request per month)",
+                 request=json.dumps(request | {"month": ERA5L_MONTHS, "day": "01-31", "time": "00-23h"}),
                  note="total_precipitation is accumulated from 00 UTC: difference consecutive hours",
                  licence="CC BY 4.0; cite Muñoz Sabater (2019), ERA5-Land hourly data, Copernicus C3S CDS, "
                          "doi:10.24381/cds.e2161bac")
@@ -245,7 +267,6 @@ def fetch_era5land(bbox) -> None:
 
 # ------------------------------------------------------------------ CERRA (5.5 km regional reanalysis)
 CERRA_VARS = ["2m_temperature", "2m_relative_humidity", "10m_wind_speed", "10m_wind_direction"]
-CERRA_WINDOW = SEVIRI_WINDOW   # day before ignition to last VIIRS activity
 CERRA_PAD = 0.1                # degrees around the AOI kept in the cropped table
 CERRA_DATASET = "reanalysis-cerra-single-levels"
 
@@ -426,7 +447,7 @@ def fetch_openmeteo(bbox) -> None:
     r = requests.get(url, timeout=60)
     r.raise_for_status()
     js = r.json()
-    (d / "marmaris_2021.json").write_text(json.dumps(js), encoding="utf-8")
+    (d / f"{NAME}.json").write_text(json.dumps(js), encoding="utf-8")
     print(f"  openmeteo: {len(js['hourly']['time'])} hourly rows at ({lat}, {lon})")
     write_source(d, source="Open-Meteo historical weather API (ERA5/ERA5-Land based)", url=url,
                  licence="CC BY 4.0, non-commercial free tier; cite Open-Meteo and Copernicus")
@@ -434,12 +455,17 @@ def fetch_openmeteo(bbox) -> None:
 
 # ------------------------------------------------------------------------ EFFIS
 def fetch_effis(bbox=None) -> None:
-    """EFFIS layer; the Marmaris fire by id (AOI source) and all EFFIS polygons in the AOI."""
+    """EFFIS layer (shared, data/raw/effis/); the fire's polygon by id (AOI source) and all EFFIS polygons in
+    the AOI, in <paths.raw>/effis/."""
     d = RAW / "effis"
     d.mkdir(parents=True, exist_ok=True)
+    EFFIS_LAYER.mkdir(parents=True, exist_ok=True)
     url = "https://forest-fire.emergency.copernicus.eu/downloads/data.request.form/effis_layer.zip"
-    z = download(url, d / "effis_layer.zip")
-    write_source(d, source="EFFIS burnt areas database (whole layer)", url=url,
+    shp = EFFIS_LAYER / "effis_layer" / "modis.ba.poly.shp"
+    z = EFFIS_LAYER / "effis_layer.zip"
+    if not shp.exists():
+        z = download(url, z)
+    write_source(d, source="EFFIS burnt areas database (whole layer, kept in data/raw/effis/)", url=url,
                  licence="CC BY 4.0, © European Union, 1995-2025")
     import zipfile
 
@@ -448,23 +474,26 @@ def fetch_effis(bbox=None) -> None:
 
     # The zip holds effis_layer/modis.ba.poly.shp (+ readme.txt). Extract it once: GDAL's /vsizip
     # fails on this repo path (non-ASCII "Masaüstü"), plain files work.
-    shp = d / "effis_layer" / "modis.ba.poly.shp"
     if not shp.exists():
-        zipfile.ZipFile(z).extractall(d)
-    m = gpd.read_file(shp, where=f"id = '{EFFIS_FIRE_ID}'")
+        zipfile.ZipFile(z).extractall(EFFIS_LAYER)
+    if EFFIS_ID is None:
+        raise SystemExit("event.effis_id is not set in the config: find the fire's polygon in "
+                         f"{shp.relative_to(ROOT)} (id, FIREDATE, AREA_HA) and set it")
+    m = gpd.read_file(shp, where=f"id = '{EFFIS_ID}'")
     if len(m) != 1:
-        raise SystemExit(f"EFFIS id {EFFIS_FIRE_ID}: expected 1 polygon, found {len(m)}")
+        raise SystemExit(f"EFFIS id {EFFIS_ID}: expected 1 polygon, found {len(m)}")
     fd = str(m["FIREDATE"].iloc[0])[:10]
     if not WINDOW[0] <= fd <= WINDOW[1]:
-        raise SystemExit(f"EFFIS id {EFFIS_FIRE_ID}: FIREDATE {fd} outside {WINDOW} (layer changed?)")
+        raise SystemExit(f"EFFIS id {EFFIS_ID}: FIREDATE {fd} outside {WINDOW} (layer changed?)")
     m.to_file(EFFIS_FIRE, driver="GPKG")
     for _, r in m.iterrows():
-        print(f"  effis Marmaris 2021: id {r['id']}, {r['FIREDATE']} -> {r['FINALDATE']}, {r['AREA_HA']} ha")
+        print(f"  effis {NAME}: id {r['id']}, {r['FIREDATE']} -> {r['FINALDATE']}, {r['AREA_HA']} ha")
     if bbox is None:
         bbox = aoi_bbox()
     g = gpd.read_file(shp, bbox=gpd.GeoSeries([box(*bbox)], crs=4326))
-    g.to_file(d / "effis_marmaris_aoi.gpkg", driver="GPKG")
-    print(f"  effis: {len(g)} polygons in AOI -> effis_marmaris_aoi.gpkg")
+    out = d / f"effis_{NAME}_aoi.gpkg"
+    g.to_file(out, driver="GPKG")
+    print(f"  effis: {len(g)} polygons in AOI -> {out.name}")
 
 
 # -------------------------------------------------------------- Global Fire Atlas
@@ -503,8 +532,6 @@ def fetch_gfa(bbox, year: int = 2021) -> None:
 
 # ---------------------------------------------------------------- Sentinel-2 L2A
 S2_BANDS = ("nir08", "swir16", "swir22", "scl")
-S2_WINDOWS = {"pre": "2021-07-01T00:00:00Z/2021-07-27T23:59:59Z",
-              "post": "2021-08-10T00:00:00Z/2021-09-15T23:59:59Z"}
 STAC = "https://earth-search.aws.element84.com/v1/search"
 
 
@@ -624,7 +651,9 @@ SOURCES = {"worldcover": fetch_worldcover, "firms": fetch_firms, "seviri": fetch
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("sources", nargs="+", choices=[*SOURCES, "all"])
+    p.add_argument("--config", type=Path, default=ROOT / "config.yaml", help="fire config (default: Marmaris 2021)")
     args = p.parse_args()
+    set_event(load_config(args.config))
     load_env()
     bbox = aoi_bbox()
     print(f"AOI (burned area + 5 km): {bbox}")

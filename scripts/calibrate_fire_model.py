@@ -34,11 +34,11 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
+from fire_model.config import load_config, processed_dir  # noqa: E402
 from fire_model.export import code_commit  # noqa: E402
 from fire_model.inputs import Grid, map_fuel, read_fuel_lookup, wind_at  # noqa: E402
 from fire_model.rothermel import Moisture, load_fuel_models  # noqa: E402
@@ -144,10 +144,11 @@ def main() -> None:
     ap.add_argument("--moisture", type=int, nargs=2, default=None, metavar=("DEAD", "LIVE"))
     ap.add_argument("--k-max", type=int, default=4, help="last VIIRS overpass in the calibration window")
     ap.add_argument("--hourly-top", type=int, default=3, help="re-run the best N with hourly wind (0 = none)")
-    ap.add_argument("--out", type=Path, default=ROOT / "data/processed/fire_model/calibration")
+    ap.add_argument("--out", type=Path, help="default: <fire_model.output>/calibration")
     a = ap.parse_args()
 
-    cfg = yaml.safe_load(a.config.read_text(encoding="utf-8"))
+    cfg = load_config(a.config)
+    a.out = a.out or ROOT / cfg["fire_model"]["output"] / "calibration"
     fm = cfg["fire_model"]
     grid = Grid.from_config(cfg)
     cell = grid.cell_size_m
@@ -160,7 +161,7 @@ def main() -> None:
     dead, live = a.moisture or fm["moisture_scenario"]
     moisture = Moisture.scott_burgan(dead, live)
 
-    viirs = ROOT / "data/processed/viirs_arrival"
+    viirs = processed_dir(cfg, "viirs_arrival")
     with rasterio.open(viirs / "arrival_interval.tif") as src:
         lo, hi = src.read(3).astype(float), src.read(4).astype(float)
     with rasterio.open(viirs / "first_overpass.tif") as src:

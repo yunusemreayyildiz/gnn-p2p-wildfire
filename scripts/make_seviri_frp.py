@@ -57,10 +57,15 @@ def main() -> None:
     import fetch_data as fd
 
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--src", type=Path, default=ROOT / "data/raw/seviri")
-    ap.add_argument("--out", type=Path, default=ROOT / "data/processed/seviri")
+    ap.add_argument("--config", type=Path, default=ROOT / "config.yaml", help="fire config (default: Marmaris)")
+    ap.add_argument("--src", type=Path, help="default: <paths.raw>/seviri")
+    ap.add_argument("--out", type=Path, help="default: <paths.processed>/seviri")
     ap.add_argument("--margin", type=float, default=0.05, help="degrees around the AOI (SEVIRI pixel ~3-4 km here)")
     a = ap.parse_args()
+    cfg = fd.load_config(a.config)
+    fd.set_event(cfg)
+    a.src = a.src or fd.raw_dir(cfg, "seviri")
+    a.out = a.out or ROOT / cfg.get("paths", {}).get("processed", "data/processed") / "seviri"
 
     bbox = fd.aoi_bbox()
     files = sorted(a.src.glob("HDF5_LSASAF_MSG_FRP-PIXEL-ListProduct_*"))
