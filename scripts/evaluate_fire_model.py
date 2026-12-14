@@ -8,6 +8,10 @@ For every arrival-time raster given (default: data/processed/fire_model/arrival_
   VIIRS           burned/unburned IoU at each overpass; interval-censored arrival-time error on the cells
                   VIIRS saw burning (0 inside the interval, else distance to the nearer bound), signed
                   (+ = model late); cells the model never reaches are counted separately
+  window          the calibration-window metrics of calibrate_fire_model.window_metrics() on the overpasses that end
+                  within --window-h of t0 (default 50 h; run end = last of them + 1 h, later arrivals count as
+                  unreached): window MAE with and without the cells first seen at k = 0
+                  (docs/milas-holdout-plan.md, section 4)
   ROS             head ROS at t0 (spread_30m.tif) and front speed of each run (cell size / |grad t|) on the
                   reference cells, against the Milas 2021 VIIRS range 0.1-23.5 m/min, mean 4.9
                   (Coskuner & Bilgili 2022)
@@ -32,6 +36,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
+from calibrate_fire_model import window_metrics  # noqa: E402
 from make_viirs_arrival import arrival_error, overpass_agreement  # noqa: E402
 
 from fire_model.config import load_config, processed_dir  # noqa: E402
@@ -57,6 +62,14 @@ def signed_arrival_error(t, lo, hi) -> np.ndarray:
     """arrival_error with a sign: + model later than the interval, - earlier, 0 inside."""
     err = arrival_error(t, lo, hi)
     return np.where(np.isfinite(t) & np.isfinite(hi) & (t > hi), err, -err)
+
+
+def window_k_max(t_end_s: np.ndarray, window_h: float) -> int:
+    """Last overpass that ends within window_h of t0; at least overpass 1 (window_metrics needs k = 1)."""
+    k = int(np.searchsorted(t_end_s, window_h * 3600.0, side="right")) - 1
+    if k < 1:
+        raise SystemExit(f"no overpass after the first one ends within {window_h:g} h of t0")
+    return k
 
 
 def front_speed_m_min(t: np.ndarray, cell: float) -> np.ndarray:
@@ -113,6 +126,8 @@ def main() -> None:
                     default=None)
     ap.add_argument("--config", type=Path, default=ROOT / "config.yaml", help="fire config (default: Marmaris)")
     ap.add_argument("--out", type=Path, help="default: <fire_model.output>/validation")
+    ap.add_argument("--window-h", type=float, default=50.0,
+                    help="metric window: overpasses ending within this many hours of t0 (default 50)")
     a = ap.parse_args()
 
     cfg = load_config(a.config)
@@ -132,12 +147,19 @@ def main() -> None:
     t0 = pd.Timestamp(cfg["ignition"]["t0_utc"])
     t_end_s = ((pd.to_datetime(ovp["t_end_utc"]) - t0).dt.total_seconds()).to_numpy()
 
+    k_max = window_k_max(t_end_s, a.window_h)
+    t_run_end = float(t_end_s[k_max]) + 3600.0
+
     a.out.mkdir(parents=True, exist_ok=True)
     results, tables, errors = [], [], {}
     for path in a.runs:
         name = path.stem.replace("arrival_", "").replace("_30m", "")
         t = read(path)
         res, ov, err = evaluate(name, t, ref, lo, hi, first, t_end_s, cell)
+        tw = np.where(np.isfinite(t) & (t <= t_run_end), t, np.inf)
+        res["window"] = dict(k_max=k_max, t_end_h=float(t_end_s[k_max]) / 3600, t_run_end_h=t_run_end / 3600,
+                             **window_metrics(tw, lo, hi, first, t_end_s, k_max, t_run_end, cell,
+                                              float(ovp["cum_cells_ha"].iloc[1])))
         results.append(res)
         tables.append(ov)
         errors[name] = (t, err)
@@ -159,6 +181,10 @@ def main() -> None:
         print(f"  overpass IoU mean {r['overpass_iou_mean']:.3f}; arrival error MAE {F['mae']:.1f} h, "
               f"median {F['median_abs']:.1f} h, signed mean {F['mean_signed']:+.1f} h; inside {F['frac_inside']:.0%}, "
               f"late {F['frac_late']:.0%}, early {F['frac_early']:.0%}; unreached {F['cells_unreached']} cells")
+        w = r["window"]
+        print(f"  window k <= {w['k_max']} ({w['t_end_h']:.1f} h): MAE {w['mae_h']:.1f} h, bias {w['bias_h']:+.1f} h; "
+              f"without k = 0: MAE {w['mae_after_k0_h']:.1f} h, bias {w['bias_after_k0_h']:+.1f} h "
+              f"({w['cells_after_k0']} cells)")
         s = r["front_speed_m_min"]
         print(f"  front speed m/min: median {s['median']:.2f}, mean {s['mean']:.2f}, p90 {s['p90']:.1f}, "
               f"max {s['max']:.0f}; > 23.5: {s['frac_above_max']:.1%}")

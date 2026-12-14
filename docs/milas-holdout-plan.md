@@ -91,7 +91,9 @@ suppression dominates, which the model does not represent.
   window MAE is therefore reported twice: on all window cells, and on the window cells first seen at k ≥ 1. **The
   verdict (section 5) uses the value without k = 0.** The Marmaris window MAE without k = 0 is computed with the
   frozen model and reported beside it (in Marmaris the first overpass came about 30 min after ignition, so the two
-  values should be close; the thresholds stay as in section 5).
+  values should be close; the thresholds stay as in section 5). Computed on 2026-12-14 (commit `ec1c4c0`, frozen
+  settings, hourly wind): all cells 2.7 h (bias -2.2 h), without k = 0 2.9 h (bias -2.4 h, 88,504 cells).
+  Code: `mae_after_k0_h` in `window_metrics()`; `scripts/evaluate_fire_model.py` prints both values for each run.
 
 **Secondary metrics** (reported, not used for the verdict)
 

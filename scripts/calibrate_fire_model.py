@@ -10,6 +10,10 @@ observed fire nearly stops (suppression), which the model does not represent.
   mae_h         interval-censored arrival-time error (h) on cells first seen by VIIRS at k <= k_max; cells the
                 model has not reached by the end of the run count with the run end as arrival (penalty)
   bias_h        signed mean of the same error (+ = model late)
+  mae_after_k0_h, bias_after_k0_h
+                the same on the cells first seen at 1 <= k <= k_max: cells first seen at k = 0 have the interval
+                [t0, end of k = 0], which scores near zero when that overpass comes hours after ignition (Milas,
+                docs/milas-holdout-plan.md, section 4); NaN if there are none
   iou_mean      mean burned/unburned IoU over overpasses 0..k_max
   area_ratio_k1 modelled / VIIRS burned area at overpass 1 (14.6 h, end of the first night)
 Ranked by mae_h. One fire, no hold-out: the result is a fit to Marmaris, not a validation.
@@ -70,9 +74,12 @@ def window_metrics(t, lo, hi, first, t_end_s, k_max: int, t_run_end: float, cell
     t_pen = np.where(np.isnan(t), t_run_end, t)                # unreached by the run end: penalty
     e = arrival_error(t_pen, lo, hi)[obs] / 3600
     late = np.where(t_pen[obs] > hi[obs], 1.0, -1.0)
+    after = first[obs] >= 1                                   # cells first seen after overpass 0
+    e1, s1 = (e[after], (e * late)[after]) if after.any() else (np.array([np.nan]), np.array([np.nan]))
     ov = overpass_agreement(t, first, t_end_s[:k_max + 1])
     area_k1 = float(np.sum(t <= t_end_s[1]) * cell**2 / 1e4)
     return dict(mae_h=float(e.mean()), bias_h=float((e * late).mean()), frac_inside=float((e == 0).mean()),
+                mae_after_k0_h=float(e1.mean()), bias_after_k0_h=float(s1.mean()), cells_after_k0=int(after.sum()),
                 iou_mean=float(ov["iou"].mean()), iou_k1=float(ov["iou"].iloc[1]),
                 iou_kmax=float(ov["iou"].iloc[-1]), area_ratio_k1=area_k1 / viirs_area_k1_ha,
                 unreached_frac=float(np.isnan(t[obs]).mean()))
@@ -194,7 +201,7 @@ def main() -> None:
         t_run_end_h=win.t_run_end / 3600, stencil_radius=radius, fuel_lookup=fm["fuel_lookup"],
         wind_source=fm["wind_source"], ignition_xy=[ip["x"], ip["y"]], t0_utc=cfg["ignition"]["t0_utc"]), len(rows))
     (a.out / "sweep_meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
-    cols = ["weather", "waf", "tree", "shrub", "mae_h", "bias_h", "frac_inside", "iou_mean", "iou_k1",
+    cols = ["weather", "waf", "tree", "shrub", "mae_h", "bias_h", "mae_after_k0_h", "frac_inside", "iou_mean", "iou_k1",
             "area_ratio_k1", "unreached_frac"]
     print("\nbest 10 by arrival MAE:")
     print(df[cols].head(10).to_string(index=False, float_format=lambda v: f"{v:.3f}"))
