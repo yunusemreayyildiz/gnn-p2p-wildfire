@@ -45,7 +45,19 @@ Same sources and scripts as Marmaris (`docs/data-sources.md`), with the fire's o
 - Grid: 30 m, EPSG:32635 (Milas lies in UTM zone 35N), covering the reference burned area plus a margin.
 - DEM (Copernicus GLO-30) and land cover (ESA WorldCover 2020).
 - Ignition time `t0`: last clear SEVIRI scan without fire, cross-checked with the first VIIRS detection (as in
-  `data-sources.md` 2.2). Ignition point: first VIIRS detection cluster.
+  `data-sources.md` 2.2).
+- Ignition point, fixed by rule on 2026-12-14, before the Milas SEVIRI data were seen and before any model run.
+  The first Milas VIIRS overpass (k = 0) already shows about 4,300 ha, so one point carries km-scale uncertainty.
+  Three points are derived. All three are run and reported. The headline metrics come from point A only.
+  - **A (main), same method as Marmaris:** the upwind end of the first VIIRS cluster, i.e. the mean of the 3
+    detections of the first overpass furthest towards the direction the wind comes from (Open-Meteo hourly 10 m
+    wind at the hour of `t0`).
+  - **B (sensitivity):** the mean position of all detections of the first overpass.
+  - **C (sensitivity):** the first-overpass VIIRS detection nearest to the centre of the first SEVIRI fire pixel in
+    the area of interest (highest FRP if several pixels share the first scan).
+
+  The three points are written to `configs/milas_2021.yaml` before the first run. None of them is replaced or
+  dropped after results are seen (rule 3). If A, B and C give different conclusions, the result note says so.
 - ERA5-Land hourly 10 m wind at the ignition point, covering at least `t0` to the run end.
 - VIIRS arrival intervals and overpasses (`scripts/make_viirs_arrival.py`).
 - Reference burned area: own Sentinel-2 dNBR, as for Marmaris. It is used only for the deployment box and plots,
