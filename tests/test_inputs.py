@@ -8,7 +8,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from fire_model.inputs import (Grid, majority_to_grid, map_fuel, read_fuel_lookup, slope_aspect,  # noqa: E402
+from fire_model.inputs import (Grid, buffer_mask, majority_to_grid, map_fuel, read_fuel_lookup, slope_aspect,  # noqa: E402
                                read_wind_series, warp_to_grid, wind_at)
 from fire_model.rothermel import load_fuel_models  # noqa: E402
 
@@ -118,3 +118,24 @@ def test_majority_resampling(tmp_path):
     fine[3:6, 0:3] = [[80, 80, 10], [80, 80, 10], [10, 10, 10]]  # 4 water vs 5 tree -> tree
     write_raster(tmp_path / "lc.tif", fine, from_origin(600000, 4070000, 10, 10), g.crs, nodata=0)
     assert majority_to_grid(tmp_path / "lc.tif", g).tolist() == [[10, 20], [10, 10]]
+
+
+def test_buffer_mask_is_a_disc_dilation():
+    m = np.zeros((11, 11), dtype=bool)
+    m[5, 5] = True
+    assert (buffer_mask(m, 0, 30.0) == m).all() and buffer_mask(m, 0, 30.0) is not m
+    b = buffer_mask(m, 60.0, 30.0)
+    i, j = np.nonzero(b)
+    d2 = ((i - 5) ** 2 + (j - 5) ** 2) * 900.0
+    assert (d2 <= 3600.0).all() and b.sum() == 13             # centres within 60 m: 1 + 4 + 4 + 4
+    assert b[5, 7] and b[3, 5] and not b[4, 7] and not b[7, 7]  # (1, 2) is 67 m away
+    assert (buffer_mask(m, 59.0, 30.0) == buffer_mask(m, 42.5, 30.0)).all()   # 42.4 m diagonal included
+
+
+def test_buffer_mask_at_the_edge_and_bad_buffer():
+    m = np.zeros((4, 6), dtype=bool)
+    m[0, 0] = m[3, 5] = True
+    b = buffer_mask(m, 30.0, 30.0)
+    assert b.sum() == 6 and b[0, 1] and b[1, 0] and b[3, 4] and b[2, 5]       # no wrap-around
+    with pytest.raises(ValueError):
+        buffer_mask(m, -1.0, 30.0)
