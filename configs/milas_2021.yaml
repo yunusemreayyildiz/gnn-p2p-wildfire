@@ -11,7 +11,9 @@ event:
   # Literature: 31 July - 11 August 2021 (literature report); 1-8 August (Coskuner & Bilgili 2022).
   # Windows are wide on purpose; t0 is derived from SEVIRI / VIIRS, not from these dates.
   window: ["2021-07-30", "2021-08-14"]
-  seviri_window: ["2021-07-30", "2021-08-12"]
+  # Only what t0 and ignition point C need (docs/milas-holdout-plan.md, section 3): first VIIRS detection
+  # 2021-07-31 23:16 UTC. Kept short after the LSA SAF IP ban; extend later if the FRP series is wanted.
+  seviri_window: ["2021-07-30", "2021-08-01"]
   s2_windows:
     pre: "2021-07-01T00:00:00Z/2021-07-30T23:59:59Z"
     post: "2021-08-15T00:00:00Z/2021-09-30T23:59:59Z"

@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import time
 import sys
 from pathlib import Path
 
@@ -140,6 +141,7 @@ def fetch_firms(bbox) -> None:
 
 # ------------------------------------------------------------- SEVIRI FRP (LSA SAF)
 SEVIRI_URL = "https://datalsasaf.lsasvcs.ipma.pt/PRODUCTS/MSG/FRP-PIXEL/HDF5"
+SEVIRI_DELAY_S = 2.0   # pause before every request: back-to-back downloads got the IP banned (CrowdSec, 2026-12-14)
 
 
 def fetch_seviri(bbox) -> None:
@@ -156,20 +158,27 @@ def fetch_seviri(bbox) -> None:
     s.auth = (user, pw)
     day, end = dt.date.fromisoformat(SEVIRI_WINDOW[0]), dt.date.fromisoformat(SEVIRI_WINDOW[1])
     n_new = n_all = 0
+    def get(url, timeout):
+        time.sleep(SEVIRI_DELAY_S)
+        r = s.get(url, timeout=timeout)
+        if r.status_code in (403, 429):     # rate limit or ban: stop, never retry (retries extend a ban)
+            raise SystemExit(f"LSA SAF answered {r.status_code} for {url}: stopped after {n_new} new files; "
+                             "wait before trying again (files already downloaded are kept and skipped)")
+        if r.status_code == 401:
+            raise SystemExit("LSA SAF rejected the credentials (401): check LSA_USER / LSA_PASSWORD in .env")
+        r.raise_for_status()
+        return r
+
     while day <= end:
         url = f"{SEVIRI_URL}/{day:%Y/%m/%d}/"
-        r = s.get(url, timeout=60)
-        r.raise_for_status()
+        r = get(url, 60)
         names = sorted(set(re.findall(r"HDF5_LSASAF_MSG_FRP-PIXEL-ListProduct_MSG-Disk_\d{12}", r.text)))
         for name in names:
             out = d / name
             n_all += 1
             if out.exists() and out.stat().st_size > 0:
                 continue
-            f = s.get(url + name, timeout=120)
-            if f.status_code == 401:
-                raise SystemExit("LSA SAF rejected the credentials (401): check LSA_USER / LSA_PASSWORD in .env")
-            f.raise_for_status()
+            f = get(url + name, 120)
             out.write_bytes(f.content)
             n_new += 1
         print(f"  seviri {day}: {len(names)} files")
