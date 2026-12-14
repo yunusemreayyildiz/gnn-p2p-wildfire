@@ -53,7 +53,7 @@ cellular automaton fire model, starting with the **Marmaris 2021** test fire.
 | 5 | Download Global Fire Atlas day-of-burn and perimeters | 2.3 | day-of-burn done (`fetch_data.py gfa`); perimeters todo |
 | 6 | Derive ignition time (`t = 0`) from SEVIRI FRP + first VIIRS detection | 2.2 | **provisional `t = 0` = 2021-07-29 10:10 UTC**; confirm the lower bound with OGM/press reports |
 | 7 | Download Copernicus DEM tiles | 4.2 | done (`fetch_data.py dem`) |
-| 8 | Download ERA5-Land hourly; check whether CERRA covers July–August 2021 | 4.3 | done: ERA5-Land July–August 2021 in `data/raw/era5land/`; CERRA July–August 2021 is listed on the CDS form (not downloaded) |
+| 8 | Download ERA5-Land hourly; check whether CERRA covers July–August 2021 | 4.3 | done: ERA5-Land July–August 2021 in `data/raw/era5land/`; CERRA covers the fire window on the CDS (checked 2026-12-14, see 4.3; not downloaded) |
 | 9 | Official letter from the supervisor for MGM (MEVBİS) and OGM stand maps | 4.1, 4.3 | todo |
 | 10 | E-mail the authors of the İzmir 2025 study for their progression data | 3 | todo |
 | 11 | Open the FirEUrisk map and check whether it covers Muğla | 4.1 | done: does not cover Türkiye, dropped |
@@ -308,8 +308,12 @@ curl -s "https://archive-api.open-meteo.com/v1/archive?latitude=36.85&longitude=
 ```
 
 **CERRA** (5.5 km; analysis every 3 h, hourly forecast steps 1–6; CC BY; GRIB2; dataset
-`reanalysis-cerra-single-levels` on the CDS). **Coverage conflict:** the CDS page says "September 1984 to present",
-but Open-Meteo serves CERRA only up to June 2021. **[check]** that July–August 2021 is available in the CDS form before relying on it.
+`reanalysis-cerra-single-levels` on the CDS). **Coverage:** the CDS has the fire window, although Open-Meteo serves CERRA
+only up to June 2021. Checked 2026-12-14: a one-field request (2 m temperature, analysis, 2021-07-28 12 UTC) returned
+the full 1069 × 1069 domain with real values (262–321 K); the two `fetch_data.py cerra` jobs of 2026-12-05
+(2021-07-28 to 07-31 and 08-01 to 08-05, four variables, analysis every 3 h) finished successfully on the CDS. Their
+results have expired and were not kept locally; rerun `python scripts/fetch_data.py cerra` to get them again
+(full domain per file, several hours in the CDS queue).
 
 **MGM station data** (Marmaris, Köyceğiz, Muğla automatic stations; 10-min or hourly wind, temperature, humidity).
 Paid through MEVBİS: `https://www.turkiye.gov.tr/mevbis-meteorolojik-veri-bilgi-satis-sunum-sistemi`.
