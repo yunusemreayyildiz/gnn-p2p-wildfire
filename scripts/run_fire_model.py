@@ -24,8 +24,9 @@ Outputs (config `fire_model.output`, default data/processed/fire_model/):
   quicklook_<run>.png         arrival time (h) with the reference burned-area outline and the nodes
 Weather (--weather or config `fire_model.weather`): constant = 10 m wind at t0; hourly = ERA5-Land wind at the
 ignition point, one value per hour (fire_model/spread.py, arrival_time_unsteady), run to `t_end_h`.
-Dataset (out_dir argument, default config `fire_model.export.out` + "_<weather>"; fire_id is config
-`fire_model.export.fire_id` + "_<weather>", so constant and hourly runs stay separate): nodes/<deployment_id>.csv,
+Dataset (out_dir argument, default config `fire_model.export.out` + "_<run>"; fire_id is config
+`fire_model.export.fire_id` + "_<run>", so variants with different arrival times stay separate, e.g.
+data_fire_v0_hourly_refmask_warp / MAR2021_v0_hourly_refmask_warp): nodes/<deployment_id>.csv,
 fire_trace.parquet (failure_model fire and matched random) and fire_run.json (code commit, settings) from
 fire_model/export.py, then checked with validate_dataset.py --fire-only (exit 1 on errors). --no-export skips it.
 A shape-only preview is printed: IoU with the reference at the time the modelled area equals the reference
@@ -200,7 +201,7 @@ def main() -> None:
                         wind_10m_m_s=round(ws10, 3), wind_from_deg=round(wd10, 1),   # wind at t0, both modes
                         end_rule=end_rule, mask_buffer_m=buffer_m if end_rule == "reference_mask" else None,
                         time_warp=warp)
-        fire_id, ds = run_ids(fm["export"], weather, a.out_dir)
+        fire_id, ds = run_ids(fm["export"], weather, a.out_dir, end_rule, warp)
         duration = export_duration(fm["export"]["duration"], ref, t_eq, t, grid.cell_size_m, t_end)
         nodes, failed = export(cfg, grid, t, flame, elev, codes, duration, ds, settings, fire_id, status)
         n_err = validate_fire_only(ds)
@@ -307,12 +308,14 @@ def hourly_wind(csv_path: Path, t_end_s: float):
     return breaks, [(float(s), float(d)) for s, d in zip(speed, frm)]
 
 
-def run_ids(ex: dict, weather: str, out_dir: Path | None = None) -> tuple[str, Path]:
-    """fire_id and dataset directory of a run: the weather mode is appended to both config values, so a constant
-    and an hourly run never share a fire_id (splits are per fire_id) or overwrite each other's dataset.
-    An explicit out_dir is used as given."""
-    fire_id = f"{ex['fire_id']}_{weather}"
-    ds = Path(out_dir) if out_dir else ROOT / f"{ex['out']}_{weather}"
+def run_ids(ex: dict, weather: str, out_dir: Path | None = None, end_rule: str = "none",
+            warp: str = "none") -> tuple[str, Path]:
+    """fire_id and dataset directory of a run: run_name (the weather mode, plus _refmask and _warp) is appended
+    to both config values, so two variants with different arrival times never share a fire_id (the trace's key)
+    or overwrite each other's dataset. An explicit out_dir is used as given."""
+    run = run_name(weather, end_rule, warp)
+    fire_id = f"{ex['fire_id']}_{run}"
+    ds = Path(out_dir) if out_dir else ROOT / f"{ex['out']}_{run}"
     return fire_id, ds
 
 
@@ -427,10 +430,12 @@ def quicklook(grid: Grid, t: np.ndarray, ign, ref, nodes, failed, png: Path, sta
     xk, yk = x / 1000, y / 1000
     extent = (xk[0] - 0.015, xk[-1] + 0.015, yk[-1] - 0.015, yk[0] + 0.015)
     th = np.where(np.isfinite(t), t / 3600, np.nan)
-    vmax = min(np.nanmax(th), 72)
+    vmax = float(np.nanmax(th))       # every burned cell is drawn (a warped run burns until ~158 h)
+    levels = [h for h in (1, 3, 6, 12, 24, 48, 72, 96, 120, 144) if h < vmax]
     fig, ax = plt.subplots(figsize=(10, 10), constrained_layout=True)
-    im = ax.imshow(np.where(th <= vmax, th, np.nan), extent=extent, origin="upper", cmap="inferno_r", vmin=0, vmax=vmax)
-    ax.contour(xk, yk, th, levels=[1, 3, 6, 12, 24, 48], colors="k", linewidths=0.7)
+    im = ax.imshow(th, extent=extent, origin="upper", cmap="inferno_r", vmin=0, vmax=vmax)
+    if levels:
+        ax.contour(xk, yk, th, levels=levels, colors="k", linewidths=0.7)
     if ref is not None:
         ax.contour(xk, yk, ref.astype(float), levels=[0.5], colors="c", linewidths=1.2)
     ax.plot(xk[ign[1]], yk[ign[0]], "c*", ms=14)
@@ -444,7 +449,7 @@ def quicklook(grid: Grid, t: np.ndarray, ign, ref, nodes, failed, png: Path, sta
     ax.set_xlabel("UTM 35N easting (km)")
     ax.set_ylabel("northing (km)")
     ax.set_title(f"Marmaris 2021 ({status}): arrival time (h)\n"
-                 "black: 1, 3, 6, 12, 24, 48 h; cyan: reference burned area (own Sentinel-2 dNBR)")
+                 f"black: {', '.join(map(str, levels))} h; cyan: reference burned area (own Sentinel-2 dNBR)")
     fig.colorbar(im, ax=ax, shrink=0.7, label="arrival time (h)")
     fig.savefig(png, dpi=110)
     print(f"quick-look: -> {png.relative_to(ROOT)}")

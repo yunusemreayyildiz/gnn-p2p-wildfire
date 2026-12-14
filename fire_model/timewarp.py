@@ -29,6 +29,10 @@ def observed_growth(t_s, area) -> tuple[np.ndarray, np.ndarray]:
     a = np.asarray(area, dtype=float)
     if t.shape != a.shape or t.size == 0:
         raise ValueError("t_s and area must be non-empty and of equal length")
+    if not (np.isfinite(t).all() and np.isfinite(a).all()):
+        raise ValueError("observation times and areas must be finite (an unparseable time or a missing area?)")
+    if np.any(a < 0):
+        raise ValueError("observed areas must be >= 0")
     order = np.argsort(t, kind="stable")
     t, a = t[order], a[order]
     if t[0] <= 0 or not (a > 0).any():

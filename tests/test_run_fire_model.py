@@ -22,6 +22,14 @@ def test_constant_and_hourly_runs_get_distinct_fire_id_and_dataset():
     assert ds_c == rfm.ROOT / f"{ex['out']}_constant" and ds_h == rfm.ROOT / f"{ex['out']}_hourly"
 
 
+def test_variants_with_different_times_get_distinct_fire_id_and_dataset():
+    ex = {"fire_id": "F", "out": "data/processed/d"}
+    ids = {rfm.run_ids(ex, "hourly", None, er, w) for er in ("none", "reference_mask") for w in ("none", "viirs_area")}
+    assert len({fid for fid, _ in ids}) == 4 and len({ds for _, ds in ids}) == 4
+    assert rfm.run_ids(ex, "hourly", None, "reference_mask", "viirs_area") == (
+        "F_hourly_refmask_warp", rfm.ROOT / "data/processed/d_hourly_refmask_warp")
+
+
 def test_explicit_out_dir_is_used_as_given(tmp_path):
     fid, ds = rfm.run_ids({"fire_id": "F", "out": "unused"}, "hourly", tmp_path / "mine")
     assert ds == tmp_path / "mine" and fid == "F_hourly"
@@ -183,6 +191,8 @@ def test_observed_growth_table(tmp_path):
                  encoding="utf-8")
     t, a = rfm.observed_growth_table({"ignition": {"t0_utc": "2021-07-29T10:10:00Z"}}, p)
     assert t.tolist() == [3600.0, 86400.0] and a.tolist() == [600.0, 6600.0]
+    t_naive, _ = rfm.observed_growth_table({"ignition": {"t0_utc": "2021-07-29T10:10:00"}}, p)   # naive t0 = UTC
+    assert t_naive.tolist() == [3600.0, 86400.0]
     with pytest.raises(SystemExit, match="make_viirs_arrival"):
         rfm.observed_growth_table({"ignition": {"t0_utc": "2021-07-29T10:10:00Z"}}, tmp_path / "missing.csv")
 
@@ -190,3 +200,24 @@ def test_observed_growth_table(tmp_path):
 def test_config_warps_the_hand_over():
     fm = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))["fire_model"]
     assert fm["time_warp"] == "viirs_area"
+
+
+def test_quicklook_draws_cells_burned_after_72_h(tmp_path, monkeypatch):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    captured = {}
+    real = plt.Axes.imshow
+
+    def spy(self, X, *args, **kw):
+        captured["img"], captured["vmax"] = np.array(X), kw.get("vmax")
+        return real(self, X, *args, **kw)
+
+    monkeypatch.setattr(plt.Axes, "imshow", spy)
+    monkeypatch.setattr(rfm, "ROOT", tmp_path)
+    grid = rfm.Grid.from_config(yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8")))
+    t = np.full(grid.shape, np.inf)
+    t[0, :20] = np.linspace(0, 150 * 3600, 20)              # a warped run: cells burn until 150 h
+    rfm.quicklook(grid, t, (0, 0), None, None, None, tmp_path / "q.png", "test")
+    assert np.isfinite(captured["img"]).sum() == 20 and captured["vmax"] == pytest.approx(150)
