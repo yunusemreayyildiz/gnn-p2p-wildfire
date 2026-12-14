@@ -31,6 +31,8 @@ def test_milas_overlay_keeps_the_frozen_fire_model_settings():
     frozen = ("fuel_lookup", "moisture_scenario", "wind_adjustment_factor", "stencil_radius", "weather")
     for k in frozen:                                                   # docs/milas-holdout-plan.md, section 2
         assert milas["fire_model"][k] == base["fire_model"][k], k
+    assert milas["fire_model"]["end_rule"] == "none"                   # no reference mask: hold-out stays blind
+    assert milas["fire_model"]["time_warp"] == "none"                  # no VIIRS area warp
     assert milas["fire_model"]["export"]["fire_id"].startswith("MIL2021")
     assert milas["fire_model"]["export"]["deployment"] == base["fire_model"]["export"]["deployment"]
 

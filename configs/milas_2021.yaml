@@ -36,6 +36,9 @@ reference:
 ignition: null
 
 fire_model:
+  # Predictive mode (docs/milas-holdout-plan.md, section 2): never use the Milas observation in the run.
+  end_rule: none
+  time_warp: none
   dem: [data/raw/milas_2021/dem/Copernicus_DSM_COG_10_N36_00_E027_00_DEM.tif, data/raw/milas_2021/dem/Copernicus_DSM_COG_10_N37_00_E027_00_DEM.tif]
   land_cover: data/raw/milas_2021/worldcover/worldcover_2020_v100_N36E027_aoi.tif
   wind_source: data/processed/milas_2021/era5land/ignition_point.csv

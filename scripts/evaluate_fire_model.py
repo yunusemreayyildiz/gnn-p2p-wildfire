@@ -114,14 +114,14 @@ def main() -> None:
     ap.add_argument("--config", type=Path, default=ROOT / "config.yaml", help="fire config (default: Marmaris)")
     ap.add_argument("--out", type=Path, help="default: <fire_model.output>/validation")
     a = ap.parse_args()
-    if not a.runs:
-        raise SystemExit("no arrival rasters; run scripts/run_fire_model.py first")
 
     cfg = load_config(a.config)
     FM = ROOT / cfg["fire_model"]["output"]
     VIIRS = processed_dir(cfg, "viirs_arrival")
     if a.runs is None:
         a.runs = [p for p in (FM / "arrival_constant_30m.tif", FM / "arrival_hourly_30m.tif") if p.exists()]
+    if not a.runs:
+        raise SystemExit("no arrival rasters; run scripts/run_fire_model.py first")
     a.out = a.out or FM / "validation"
     cell = float(cfg["grid"]["cell_size_m"])
     ref = read(processed_dir(cfg, "burned_area") / "ref_burn_fraction_30m.tif") >= \
