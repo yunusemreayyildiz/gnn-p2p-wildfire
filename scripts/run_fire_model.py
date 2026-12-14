@@ -113,8 +113,9 @@ def main() -> None:
     print("fuel (ha):", {c: round(float((codes == c).sum()) * grid.cell_size_m**2 / 1e4)
                          for c in np.unique(codes)})
     ref = load_reference(cfg)
+    spread_codes = codes          # fuel for the spread; `codes` (land cover) stays for the nodes and their fuel
     if end_rule == "reference_mask":
-        codes, allowed = apply_reference_mask(codes, ref, buffer_m, grid.cell_size_m)
+        spread_codes, allowed = apply_reference_mask(codes, ref, buffer_m, grid.cell_size_m)
         print(f"end rule reference_mask: burnable only within {buffer_m:g} m of the reference "
               f"({allowed.sum() * grid.cell_size_m**2 / 1e4:.0f} ha)")
 
@@ -128,7 +129,7 @@ def main() -> None:
           f"moisture D{dead}L{live}; weather {weather}")
 
     def fields_for(speed10, dir_from):
-        return surface_fire_grid(codes, models, moisture, wind_m_s=waf * speed10, wind_from_deg=dir_from,
+        return surface_fire_grid(spread_codes, models, moisture, wind_m_s=waf * speed10, wind_from_deg=dir_from,
                                  slope_deg=slope, aspect_deg=aspect, with_heat=True)
 
     ros, dmax, lb, heat = fields_for(ws10, wd10)
@@ -141,7 +142,7 @@ def main() -> None:
     ip = cfg["ignition"]["point"]
     ign = grid.cell_of(ip["x"], ip["y"])
     if not burn[ign]:
-        raise SystemExit(f"ignition cell {ign} is not burnable (land cover {lc[ign]}, fuel {codes[ign]})")
+        raise SystemExit(f"ignition cell {ign} is not burnable (land cover {lc[ign]}, fuel {spread_codes[ign]})")
     import time
     tic = time.perf_counter()
     t_end = None                                     # constant weather runs until the fire stops
@@ -309,7 +310,8 @@ def export(cfg, grid, t, flame, elev, codes, duration: float, ds: Path, settings
                      int(d.get("n_nodes", 100)), int(d.get("seed", 0)),
                      tuple(d["sink_xy"]) if d.get("sink_xy") else None)
     ip = cfg["ignition"]["point"]
-    nodes = deploy_nodes(dep, grid, elev, codes, far_from=(ip["x"], ip["y"]))
+    nodes = deploy_nodes(dep, grid, elev, codes, far_from=(ip["x"], ip["y"]))   # unmasked fuel: nodes outside the
+    # reference mask are placed (and survive) as in an unmasked run
 
     fire = fire_rows(nodes, grid, fire_id, t, flame, duration, float(ex.get("fail_margin_s", 0)))
     rows = fire + random_rows(fire, int(ex.get("random_seed", 0)))
