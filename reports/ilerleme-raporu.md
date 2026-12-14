@@ -3,66 +3,76 @@
 `gnn-p2p-wildfire` ilerleme raporları, ekip ve danışman için. En yeni rapor en üstte.
 Bölümler `scripts/add_progress_report.py` ile eklenir; bu dosyayı elle düzenlemeyin.
 
-<!-- progress-report date=2026-12-14 base_sha=6248feb -->
+<!-- progress-report date=2026-12-14 base_sha=3fdb75e -->
 ## İlerleme raporu — 2026-12-14
 
-*Denetim progress-auditor ajanı olmadan, doğrudan git ve testlerle yapıldı.*
+*Denetim progress-auditor ajanı olmadan, doğrudan git ve testlerle yapıldı. Aynı gün sabah yazılan raporun (`6248feb`) yerine geçer; günün sonunda merge edilen PR #11–#13'ü de kapsar.*
 
 **Dönem:** 2026-12-09 → 2026-12-14 (5 gün)
-**Kod sürümü:** `main` @ `6248feb` · **Hafta:** takvim tarihleri girilmedi
-**Testler:** 272 geçti, 0 başarısız (`pytest`, `main` @ `6248feb`)
+**Kod sürümü:** `main` @ `3fdb75e` · **Hafta:** takvim tarihleri girilmedi
+**Testler:** 290 geçti, 0 başarısız (`pytest`, `main` @ `3fdb75e`)
 
 ### Özet
-- Ağaç örtüsü için SH5 yakıtı (geçici karar) ve çam/maki ayrımı planı `main`'e girdi (PR #8).
-- İlerleme raporu aracı ve ilk rapor `main`'e girdi (PR #9).
-- Ağ modelinde ilk kod var: `simulation/omnet` dalında OMNeT++ keşif simülasyonu (`e803f18`, 2026-12-12). Dalda, main'e girmedi.
-- Veri teslimi hâlâ bitiş kuralı ve weather mode kararına bağlı. Sonraki dönemin ana işi bu karar.
+- Yangın modelinin teslim ayarları kararlaştırıldı ve uygulandı: saatlik rüzgâr, referans yanık alan maskesi (60 m) ve varış zamanlarının VIIRS alan büyümesine göre esnetilmesi (PR #11, #13).
+- Ağ modeline verilecek veri seti `data_fire_v0_hourly/` temiz commit `d293f00`'dan üretildi; teslim notu hazır. Henüz gönderilmedi. Veri çıktısı olduğu için git'te doğrulanamaz.
+- Düğüm kayıpları artık tek güne sıkışmıyor: 120 kaybın 83'ü ilk 24 saatte, 37'si sonrasında (son kayıp 152,5. saatte).
+- Ağ modeli `simulation/omnet` dalında, 2026-12-12'den beri değişmedi; ML başlamadı. Sonraki dönemin ana işi veri teslimi ve şema kararları.
 
 ### Bu dönemde tamamlananlar
 **Yangın modeli**
-- `fuel_lookup_worldcover.csv`'de ağaç örtüsü TU5 yerine SH5; kalibrasyonda en iyi sonucu veren seçim, geçici (PR #8, `df33b8d`)
-- WorldCover ağaç örtüsünü çam ve makiye ayırma planı, `docs/vegetation-split-plan.md` (PR #8, `d30b28c`)
+- Ağaç örtüsü yakıtı SH5 (geçici) ve çam/maki ayrımı planı (PR #8, `df33b8d`, `d30b28c`)
+- Referans alan maskesi (`end_rule: reference_mask`, 60 m), saatlik rüzgâr, rüzgâr düzeltme katsayısı 0,5; düğüm yerleşimi hatası düzeltildi (PR #11, `95910f4`, `a4ba948`)
+- Varış zamanlarını VIIRS alan büyümesine göre esnetme, `fire_model/timewarp.py` (PR #13, `d293f00`)
+- Doğrulama notuna maske ve zaman esnetme bölümleri (PR #11, #13)
+
+**Veri kaynakları**
+- CERRA'nın 2021-07-28 – 08-05 yangın penceresini CDS'te kapsadığı doğrulandı (PR #12, `bdd0bfc`)
 
 **Ortak altyapı**
-- `scripts/add_progress_report.py` ve 17 testi; `reports/ilerleme-raporu.md` ve 2026-12-09 raporu (PR #9, `9f17131`)
-
-**Ağ modeli** (dalda, main'e girmedi)
-- FLoRa üzerinde OMNeT++ çok atlamalı keşif simülasyonu: 8 düğüm, konumlar `omnetpp.ini`'de elle verilmiş, sink, `DISCOVERY_BROADCAST` paketleriyle düğümleri keşfediyor (`simulation/omnet`, `e803f18`)
+- İlerleme raporu aracı `scripts/add_progress_report.py` ve ilk rapor (PR #9, `9f17131`); sabahki rapor (PR #10)
 
 ### Bileşen durumu
 | Bileşen | Sorumlu rol | Durum | Kanıt |
 |---|---|---|---|
-| Yangın modeli ve veri | yangın | devam ediyor | PR #1–#8, 272 test |
-| Ağaç örtüsü SH5 | yangın | main'de tamam (geçici karar) | PR #8 |
+| Yangın modeli ve veri | yangın | devam ediyor | PR #1–#13, 290 test |
+| Teslim veri seti | yangın | hazır, gönderilmedi | `data_fire_v0_hourly/`; git'te doğrulanamaz (veri çıktısı) |
 | Çam/maki ayrımı | atanmadı | plan var, sahibi yok | `docs/vegetation-split-plan.md` |
-| Ağ modeli (OMNeT++) | ağ | dalda, main'e girmedi | `e803f18`; `network_model/` yok |
+| Ağ modeli (OMNeT++) | ağ | dalda, main'e girmedi | `e803f18` (2026-12-12); `network_model/` yok |
 | ML ve veri hattı | ML | başlamadı | `ml/` yok |
-| İlerleme raporu aracı | ortak | main'de tamam | PR #9 |
-| Dashboard | — | plan yok | `dashboard/` yok |
+| Takvim | ekip | başlamadı | `docs/milestones.yaml` main'de yok |
 
 ### Yol haritası
-`docs/fire-model-roadmap.md`: 10 tamam · 1 devam (12) · 1 bloke (10) · 1 açık karar (13) · 1 başlamadı (14) (kontrol tablosu satırlarından sayıldı).
-Bu dönemde durumu değişen maddeler: 13: açık → yakıt kararlaştırıldı (SH5, geçici), bitiş kuralı açık. Satır 10 artık yalnızca bitiş kuralı ve weather mode'u bekliyor.
-Belge ile kod uyuşmayan maddeler: yok. Satır 10'un veri çıktısı (`data/processed/`) git'te doğrulanamaz (veri çıktısı).
+`docs/fire-model-roadmap.md`: 11 tamam · 2 devam (10, 12) · 0 bloke · 0 açık karar · 1 başlamadı (14) (kontrol tablosu satırlarından sayıldı).
+Bu dönemde durumu değişen maddeler: 10: bloke → devam (veri üretildi, gönderilmedi); 13: açık → tamam (yakıt SH5, bitiş kuralı maske, saatlik rüzgâr).
+Belge ile kod uyuşmayan maddeler: yok.
+
+### Teslim veri setinin özellikleri
+| | Değer |
+|---|---|
+| Düğüm | 239 (1 km ızgara), 120'si yangınla ölüyor |
+| Ölüm zamanı | 0,04–152,5 saat, medyan 11,9 saat |
+| VIIRS'e göre ortalama varış sapması | −0,5 saat (esnetme öncesi −13,2 saat) |
+| VIIRS aralığı dışındaki hücreler | %52 (%31 erken, %21 geç) |
+
+Esnetme saati düzeltir, yayılma sırasını değil. Varış hatası artık doğrulama değil, çünkü büyüme eğrisi aynı VIIRS verisinden geliyor.
 
 ### Riskler ve açık kararlar
 | Konu | Etkisi | Gereken |
 |---|---|---|
-| Spread bitiş kuralı, weather mode | Satır 10 (veri teslimi) bloke; ağ modeli gerçek veriyle çalışamıyor | Karar, ardından temiz commit'ten yeniden üretim |
-| Ağ modeli `nodes` / `fire_trace` okumuyor | Yangın kaynaklı düğüm kaybı henüz simüle edilmiyor | Ağ modelinin `nodes` ve `fire_trace` girişini tanımlamak |
-| Ağ kodu `simulation/` altında, README `network_model/` diyor | Depo düzeni tutarsızlaşabilir | Dizin adında anlaşmak, PR ile `main`'e almak |
-| ML başlamadı | Entegrasyon geç kalabilir | ML iskeleti, ADR-001 |
-| `schemas/schemas.yaml`'da 6 açık `TODO(decision)`: CRS onayı, `t_fail_s`, eşleştirilmiş rastgele kayıp yöntemi, telemetri aralığı, `H`, kopma tanımı | Etiket ve metrikler belirsiz | Kararları şema PR'ı ile kapatmak |
-| Takvim yok | Gecikme ölçülemiyor | `docs/milestones.yaml` |
-| Çam/maki ayrımının sahibi yok | Milas 2021 hold-out sonucunun anlamı | Sahip atamak |
+| Veri seti gönderilmedi; ağ modeli `nodes` / `fire_trace` okumuyor | Ağ deneyleri başlayamıyor | Veriyi göndermek; simülasyonun bu iki tabloyu okuması |
+| `schemas/schemas.yaml`'da 6 açık `TODO(decision)`: CRS onayı, `t_fail_s`, eşleştirilmiş rastgele kayıp yöntemi, telemetri aralığı, `H`, kopma tanımı | Etiket ve metrikler belirsiz | Şema PR'ı |
+| Yayılma sırası hataları (%52 hücre VIIRS aralığı dışında) | Bölgesel kayıp sırası gerçekten farklı | Gerekirse hücre bazlı VIIRS sınırlaması |
+| Ağ kodu `simulation/` altında, README `network_model/` diyor | Depo düzeni tutarsızlaşabilir | Dizin adında anlaşmak |
+| ML başlamadı, takvim yok | Gecikme ölçülemiyor | ML iskeleti, `docs/milestones.yaml` |
+| Tahmin becerisi ölçülmedi | Modelin tek yangına uydurulmuş olması | Milas 2021 hold-out (maskesiz, esnetmesiz) |
 
 ### Sonraki dönem
-1. Bitiş kuralı ve weather mode kararı · yangın · roadmap satır 13 "tamam", satır 10 "devam ediyor"
-2. Marmaris verisini temiz commit'ten yeniden üretip teslim etmek · yangın · `data_fire_v0_<weather>/` üretildiği commit kaydıyla ağ sorumlusunda
-3. OMNeT++ dalını PR ile `main`'e almak, dizin adında anlaşmak · ağ · ağ kodu `main`'de
-4. Ağ modelinin `nodes` ve `fire_trace` okuması · ağ · simülasyon `nodes` tablosundaki konumları kullanıyor
-5. Şema kararlarını kapatmak · ekip · `schemas/schemas.yaml`'da `TODO(decision)` yok
-6. `docs/milestones.yaml` yazmak ve ML iskeleti · ekip, ML · dosya ve `ml/` `main`'de
+1. Veri setini ağ sorumlusuna göndermek · yangın · roadmap satır 10 "tamam"
+2. OMNeT++ simülasyonunun `nodes/D1.csv` ve `fire_trace.parquet` okuması, dalın PR ile `main`'e alınması · ağ · ağ kodu `main`'de
+3. Şema kararlarını kapatmak · ekip · `schemas/schemas.yaml`'da `TODO(decision)` yok
+4. `docs/milestones.yaml` doldurulup commit edilmesi · ekip · dosya `main`'de, tarihler dolu
+5. ML iskeleti · ML · `ml/` `main`'de
+6. Milas 2021 hold-out · yangın · roadmap satır 14 "devam ediyor"
 
 <!-- progress-report date=2026-12-09 base_sha=d4cda31 -->
 ## İlerleme raporu — 2026-12-09
