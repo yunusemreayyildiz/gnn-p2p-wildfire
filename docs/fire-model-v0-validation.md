@@ -134,3 +134,34 @@ Caveats:
   but the Kucuk et al. (2015) custom models are the physically grounded alternative.
 - One fire with no hold-out: these numbers measure fit, not predictive skill. Milas 2021 (same week and
   province) is the natural hold-out.
+
+## Reconstruction mode: reference mask (2026-12-14)
+
+Hand-over setting (roadmap phase 6): hourly wind, wind adjustment factor 0.5, tree cover and shrubland SH5, and
+only cells within 60 m of the reference burned area can burn (`end_rule: reference_mask`, 12,368 ha).
+Reproduce:
+
+```bash
+python scripts/run_fire_model.py                     # config defaults; about 4 min
+python scripts/evaluate_fire_model.py --runs data/processed/fire_model/arrival_hourly_refmask_30m.tif \
+    data/processed/fire_model/calibrated/arrival_calibrated_hourly_30m.tif --out data/processed/fire_model/validation_refmask
+```
+
+| Metric | Unmasked (SH5, hourly) | Reference mask |
+|---|---|---|
+| Area after 12 h / 24 h / 48 h | 7,817 / 24,330 ha / – | 6,561 / 12,193 / 12,193 ha |
+| Area at the last overpass (158 h) | 28,346 ha | 12,193 ha |
+| IoU / precision / recall at 158 h | 0.38 / 0.38 / 1.00 | 0.88 / 0.89 / 1.00 (not a validation: masked) |
+| Overpass IoU, mean | 0.36 | 0.76 |
+| Arrival error vs VIIRS: MAE / median / signed mean | 13.6 / 0.0 / −13.4 h | 13.5 / 0.0 / −13.2 h |
+| Cells inside / late / early | 50 / 11 / 39 % | 50 / 11 / 39 % |
+
+Reading:
+
+- The mask removes the burning outside the reference: the footprint is right by construction.
+- It does not change the timing. The fire fills the mask by about 24 h; the real fire grew until about day 3
+  (8,586 ha at 50 h). Cells VIIRS first saw on day 2 or later burn early, which gives the −13 h signed error.
+- For the network model this means that every fire failure falls in the first day. Lead-time results on this
+  dataset describe a fast fire. A per-cell clamp of arrival times to the VIIRS intervals, or the physical slow-down
+  planned for v1, would spread the failures over the real three days.
+- Run with the deployment of `config.yaml` (grid, 1 km): 239 nodes, 120 fail (all inside the mask).
