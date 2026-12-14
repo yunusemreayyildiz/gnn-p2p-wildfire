@@ -198,3 +198,7 @@ Reading:
 - The growth curve comes from the same VIIRS data, so these arrival errors are no longer a validation. The
   model's predictive skill is measured only on Milas 2021 without the mask and the warp.
 - Flame lengths are still those of the unwarped run (the fire behaviour at arrival), not recomputed for the new times.
+- The warped clock is not consistent with the hourly weather. The spread used the ERA5-Land wind at the modelled
+  time: a cell modelled at hour 10 and warped to hour 60 keeps the hour-10 wind direction, spread rate and flame
+  length. The front speed above (3.9 m/min) is measured on the stretched clock, not computed by Rothermel for the
+  weather at that time, so it is a consequence of the warp and should not be cited as model output.

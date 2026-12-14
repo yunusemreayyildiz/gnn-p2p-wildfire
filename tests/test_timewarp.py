@@ -16,7 +16,11 @@ def test_observed_growth_starts_at_zero_and_drops_flat_steps():
     assert np.allclose(fs, [0.0, 0.2, 0.8, 1.0])
 
 
-@pytest.mark.parametrize("t, a", [([], []), ([0.0, 5.0], [1.0, 2.0]), ([5.0, 6.0], [2.0, 1.0]), ([5.0], [0.0])])
+@pytest.mark.parametrize("t, a", [([], []), ([0.0, 5.0], [1.0, 2.0]), ([5.0, 6.0], [2.0, 1.0]), ([5.0], [0.0]),
+                                  ([5.0, 6.0], [1.0, np.nan]),          # missing final area: would warp all to 0
+                                  ([5.0, np.nan], [1.0, 2.0]),          # unparseable time (NaT -> NaN)
+                                  ([5.0, np.inf], [1.0, 2.0]),
+                                  ([5.0, 6.0], [-1.0, 2.0])])
 def test_observed_growth_rejects_bad_input(t, a):
     with pytest.raises(ValueError):
         observed_growth(t, a)
@@ -54,3 +58,8 @@ def test_warp_keeps_order_unreached_cells_and_final_area_ratio():
     n = r.sum()                                             # area fraction burned by each overpass matches
     for tk, ak in zip(obs_t, obs_a):
         assert (w[r] <= tk).sum() / n == pytest.approx(ak / obs_a[-1], abs=1.5 / n)
+
+
+def test_pre_ignition_cells_map_to_zero():
+    w = warp_to_growth(np.array([-50.0, 0.0, 100.0, 200.0]), [3600.0], [1.0])
+    assert w[0] == 0.0 and w[1] == 0.0 and w[3] == pytest.approx(3600.0)

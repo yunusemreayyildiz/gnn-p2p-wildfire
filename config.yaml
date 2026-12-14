@@ -45,7 +45,8 @@ fire_model:
   output: data/processed/fire_model
   export:
     # Phase 3 (fire_model/export.py): nodes/<deployment_id>.csv and fire_trace.parquet
-    # run_fire_model.py appends "_<weather>" to out and fire_id (e.g. data_fire_v0_hourly, MAR2021_v0_hourly)
+    # run_fire_model.py appends "_<run>" (weather, _refmask, _warp) to out and fire_id
+    # (e.g. data_fire_v0_hourly_refmask_warp, MAR2021_v0_hourly_refmask_warp)
     out: data/processed/data_fire_v0   # hand-over directory (git-ignored)
     fire_id: MAR2021_v0
     event_id: MAR2021              # the real fire; all its fire_ids (weather variants) go in one split
