@@ -204,6 +204,8 @@ Also:
     VIIRS cumulative area. Signed arrival bias −13.2 h → −0.5 h; node failures now spread over 0–152 h. A per-cell
     clamp to the VIIRS intervals is the next step if the remaining order errors matter.
 - Hold-out: Milas 2021, before any claim of predictive skill.
+  Model and metrics frozen in advance (2026-12-14): [`milas-holdout-plan.md`](milas-holdout-plan.md), tag
+  `v0.1-calibrated`.
 - Hand-over: `data/processed/data_fire_v0/` was written at commit `4ad983a` with the v0 settings (tree cover TU5,
   constant wind, reference-area cut at 63.1 h), which run about 3–4 times too slow on day 1. Regenerate it from a
   clean commit with the decided settings and hand that version over instead. Runs now write
@@ -239,4 +241,4 @@ for v0 itself; it is now phase 6.
 | 11 | v0 validation note (IoU, arrival error, ROS check) | 5 | done: `docs/fire-model-v0-validation.md` + `scripts/evaluate_fire_model.py`; hourly wind added |
 | 12 | Calibration sweep (wind adjustment factor × fuels) | 6 | first pass done: `scripts/calibrate_fire_model.py` + `tests/test_calibrate_fire_model.py`; best: hourly wind, tree cover SH5, window MAE 2.6 h (reproduced at `7da7a2f`) |
 | 13 | Decide tree-cover fuel and end rule | 6 | done: fuel SH5, provisional (2026-12-07); end rule reference mask + 60 m, weather hourly (2026-12-14) |
-| 14 | Hold-out run on Milas 2021 | 6 | not started |
+| 14 | Hold-out run on Milas 2021 | 6 | not started: model and metrics frozen ([`milas-holdout-plan.md`](milas-holdout-plan.md)); Milas inputs to prepare |
