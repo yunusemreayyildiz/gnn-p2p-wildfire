@@ -163,3 +163,30 @@ def test_config_hands_over_the_decided_run():
     fm = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))["fire_model"]
     assert fm["weather"] == "hourly" and fm["end_rule"] == "reference_mask"
     assert fm["export"]["duration"] == "run_end"
+
+
+# --------------------------------------------------------------------------- time warp
+def test_time_warp_of_and_names():
+    assert rfm.time_warp_of(None, {}) == "none"
+    assert rfm.time_warp_of(None, {"time_warp": "viirs_area"}) == "viirs_area"
+    assert rfm.time_warp_of("none", {"time_warp": "viirs_area"}) == "none"
+    with pytest.raises(SystemExit, match="time_warp must be one of"):
+        rfm.time_warp_of(None, {"time_warp": "viirs_cells"})
+    assert rfm.run_name("hourly", "reference_mask", "viirs_area") == "hourly_refmask_warp"
+    assert rfm.run_name("hourly", "reference_mask") == "hourly_refmask"     # unwarped raster keeps its name
+    assert "VIIRS area growth" in rfm.run_status("hourly", "reference_mask", "viirs_area")
+
+
+def test_observed_growth_table(tmp_path):
+    p = tmp_path / "overpasses.csv"
+    p.write_text("k,t_end_utc,cum_cells_ha\n0,2021-07-29T11:10:00+00:00,600.0\n1,2021-07-30T10:10:00+00:00,6600.0\n",
+                 encoding="utf-8")
+    t, a = rfm.observed_growth_table({"ignition": {"t0_utc": "2021-07-29T10:10:00Z"}}, p)
+    assert t.tolist() == [3600.0, 86400.0] and a.tolist() == [600.0, 6600.0]
+    with pytest.raises(SystemExit, match="make_viirs_arrival"):
+        rfm.observed_growth_table({"ignition": {"t0_utc": "2021-07-29T10:10:00Z"}}, tmp_path / "missing.csv")
+
+
+def test_config_warps_the_hand_over():
+    fm = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))["fire_model"]
+    assert fm["time_warp"] == "viirs_area"

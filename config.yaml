@@ -41,6 +41,7 @@ fire_model:
   t_end_h: 168                   # hourly runs: simulated time (last VIIRS overpass ~158 h)
   end_rule: reference_mask       # none | reference_mask (reconstruction: burnable only near the reference burned area); decided 2026-12-14
   mask_buffer_m: 60              # reference_mask: buffer around the reference burned area (2 cells; provisional)
+  time_warp: viirs_area          # none | viirs_area (arrival times stretched to the VIIRS area growth); decided 2026-12-14
   output: data/processed/fire_model
   export:
     # Phase 3 (fire_model/export.py): nodes/<deployment_id>.csv and fire_trace.parquet
