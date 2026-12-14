@@ -113,3 +113,53 @@ def test_config_has_an_event_id_for_split_grouping():
     ex = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))["fire_model"]["export"]
     # weather variants get different fire_ids but share the event, which decides the split
     assert ex["event_id"] and ex["fire_id"].startswith(ex["event_id"])
+
+
+# --------------------------------------------------------------------------- end rule
+def test_export_duration_run_end():
+    t = _arrival()                                                    # last arrival 1900 s
+    assert rfm.export_duration("run_end", None, None, t, 30.0, 7200.0) == 7200.0     # hourly: t_end
+    assert rfm.export_duration("run_end", None, None, t, 30.0, None) == 1900.0       # constant: fire stops
+    assert rfm.export_duration("run_end", None, None, np.full((2, 2), np.inf), 30.0, None) == 0.0
+
+
+def test_end_rule_of():
+    assert rfm.end_rule_of(None, {}) == ("none", 0.0)
+    fm = {"end_rule": "reference_mask", "mask_buffer_m": 60}
+    assert rfm.end_rule_of(None, fm) == ("reference_mask", 60.0)
+    assert rfm.end_rule_of("none", fm) == ("none", 60.0)              # --end-rule wins
+    with pytest.raises(SystemExit, match="end_rule must be one of"):
+        rfm.end_rule_of(None, {"end_rule": "time_cut"})
+    with pytest.raises(SystemExit, match="mask_buffer_m must be >= 0"):
+        rfm.end_rule_of(None, {"end_rule": "reference_mask", "mask_buffer_m": -30})
+
+
+def test_masked_run_keeps_the_unmasked_raster_name():
+    assert rfm.run_name("hourly", "none") == "hourly"
+    assert rfm.run_name("hourly", "reference_mask") == "hourly_refmask"
+    assert "reconstruction" in rfm.run_status("hourly", "reference_mask")
+
+
+def test_reference_mask_stops_the_fire_at_the_buffer():
+    from fire_model.rothermel import Moisture, load_fuel_models
+    from fire_model.spread import arrival_time, surface_fire_grid
+
+    codes = np.full((9, 30), "SH5", dtype="<U8")
+    ref = np.zeros(codes.shape, dtype=bool)
+    ref[3:6, 2:10] = True                                             # reference: columns 2-9
+    masked, allowed = rfm.apply_reference_mask(codes, ref, 60.0, 30.0)
+    assert allowed[4, :12].all() and not allowed[4, 12:].any()        # buffer: 2 cells
+    assert (masked[~allowed] == "NB").all() and (masked[allowed] == "SH5").all()
+    ros, dmax, lb = surface_fire_grid(masked, load_fuel_models(), Moisture.scott_burgan(1, 1), wind_m_s=2.0,
+                                      wind_from_deg=270.0, slope_deg=np.zeros(codes.shape),
+                                      aspect_deg=np.zeros(codes.shape))
+    t = arrival_time(ros, dmax, lb, 30.0, [(4, 4)], 2)
+    assert np.isfinite(t[allowed]).all() and not np.isfinite(t[~allowed]).any()
+    with pytest.raises(SystemExit, match="make_ref_raster"):
+        rfm.apply_reference_mask(codes, None, 60.0, 30.0)
+
+
+def test_config_hands_over_the_decided_run():
+    fm = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))["fire_model"]
+    assert fm["weather"] == "hourly" and fm["end_rule"] == "reference_mask"
+    assert fm["export"]["duration"] == "run_end"

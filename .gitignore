@@ -13,3 +13,6 @@ __pycache__/
 
 #claude code (personal settings and agents)
 .claude/
+
+# reports
+reports/*

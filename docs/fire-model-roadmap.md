@@ -191,14 +191,19 @@ Also:
   - Nothing slows the fire after day 1: by 24 h it covers 2.2 times the reference area.
 - Decided 2026-12-07: tree cover is SH5 in `fuel_lookup_worldcover.csv` for now (provisional; revisit after a
   pine/maquis split, see [`vegetation-split-plan.md`](vegetation-split-plan.md), and after the Milas hold-out).
-- Open decision:
-  2. End rule for the hand-over: a time cut, spread limited to the reference burned area plus a buffer
-     (reconstruction mode; final-area IoU is then no longer a validation), or a physical slow-down
-     (hourly fuel moisture, suppression).
+- Decided 2026-12-14: end rule and weather mode for the hand-over.
+  - Weather: hourly; wind adjustment factor 0.5 (0.5–0.6 best in the sweep with hourly wind).
+  - End rule: reconstruction mode (`end_rule: reference_mask`): only cells within `mask_buffer_m` = 60 m of the
+    reference burned area can burn. The dataset runs to `t_end_h` (`duration: run_end`).
+    Final-area IoU is no longer a validation; the VIIRS arrival-time error still is.
+  - Rejected: a time cut keeps only the first ~14 h and the area outside the reference; a physical slow-down
+    (hourly fuel moisture, suppression) is the v1 path, together with the Milas hold-out.
+  - Result (2026-12-14): see the reconstruction section of the validation note. The fire fills the mask by about
+    24 h, while the real fire grew until about day 3, so day 2+ cells burn early.
 - Hold-out: Milas 2021, before any claim of predictive skill.
 - Hand-over: `data/processed/data_fire_v0/` was written at commit `4ad983a` with the v0 settings (tree cover TU5,
   constant wind, reference-area cut at 63.1 h), which run about 3–4 times too slow on day 1. Regenerate it from a
-  clean commit once decision 2 is made, and hand that version over instead. Runs now write
+  clean commit with the decided settings and hand that version over instead. Runs now write
   `data_fire_v0_<weather>/` with fire_id `MAR2021_v0_<weather>`; the old `data_fire_v0/` is stale.
 
 ## Out of scope for v0
@@ -227,8 +232,8 @@ for v0 itself; it is now phase 6.
 | 7 | `fire_trace` export (fire + matched random) | 3 | done: `fire_model/export.py` + `tests/test_export.py`; Marmaris v0 written by `run_fire_model.py` |
 | 8 | Validator option A or B agreed and implemented | 4 | done: option A, `--fire-only`, merged into `main` (PR #1) |
 | 9 | `run_fire_model.py` + CI job | 4 | done: one command writes and validates the dataset; CI validates a synthetic dataset |
-| 10 | Hand over `data_fire_v0_<weather>/` | 4 | waiting: the end rule (row 13) and the weather mode, then regenerate from a clean commit (current files use v0 settings, see phase 6) |
+| 10 | Hand over `data_fire_v0_<weather>/` | 4 | in progress: settings decided (hourly, reference mask, 2026-12-14); regenerate `data_fire_v0_hourly/` from a clean commit and hand it over |
 | 11 | v0 validation note (IoU, arrival error, ROS check) | 5 | done: `docs/fire-model-v0-validation.md` + `scripts/evaluate_fire_model.py`; hourly wind added |
 | 12 | Calibration sweep (wind adjustment factor × fuels) | 6 | first pass done: `scripts/calibrate_fire_model.py` + `tests/test_calibrate_fire_model.py`; best: hourly wind, tree cover SH5, window MAE 2.6 h (reproduced at `7da7a2f`) |
-| 13 | Decide tree-cover fuel and end rule | 6 | fuel decided: SH5, provisional (2026-12-07); end rule open (see phase 6) |
+| 13 | Decide tree-cover fuel and end rule | 6 | done: fuel SH5, provisional (2026-12-07); end rule reference mask + 60 m, weather hourly (2026-12-14) |
 | 14 | Hold-out run on Milas 2021 | 6 | not started |
