@@ -267,15 +267,16 @@ request = {
                  "10m_u_component_of_wind", "10m_v_component_of_wind",
                  "total_precipitation"],
     "year": "2021",
-    "month": ["07", "08"],
     "day": [f"{d:02d}" for d in range(1, 32)],
     "time": [f"{h:02d}:00" for h in range(24)],
     "data_format": "netcdf",
     "download_format": "unarchived",
     "area": [N, W, S, E],
 }
-cdsapi.Client().retrieve("reanalysis-era5-land", request).download(
-    "data/raw/era5land/era5land_2021-07_2021-08.nc")
+# One request per month: both months in one request exceed the CDS cost limit (403 "cost limits exceeded").
+for month in ["07", "08"]:
+    cdsapi.Client().retrieve("reanalysis-era5-land", {**request, "month": [month]}).download(
+        f"data/raw/era5land/era5land_2021-{month}.nc")
 ```
 
 ERA5-Land precipitation is accumulated from 00 UTC; difference consecutive hours to get hourly values.
