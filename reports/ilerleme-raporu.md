@@ -83,16 +83,20 @@ Belge ile kod uyuşmayan maddeler: yok. 10 ve 14. satırlar bu raporla birlikte 
 | Model tahmin yapamıyor; kalibrasyon tek yangına uydurulmuş | Yangın senaryoları yalnızca gözlenen yangınların yeniden oluşturulması olarak kullanılabilir | Raporlarda modeli "yeniden oluşturma modeli" diye tanıtmak. Tahmin iddiası için yeni bir kalibrasyon ve üçüncü bir hold-out yangını |
 | Ağ modeli `nodes` / `fire_trace` okumuyor, dal `main`'de değil | Ağ deneyleri başlayamıyor | Simülasyonun bu iki tabloyu okuması, dalın PR ile `main`'e alınması |
 | `schemas/schemas.yaml`'da açık `TODO(decision)` kayıtları (7 satır) | Etiketler ve metrikler belirsiz | Şema PR'ı |
-| Tek yangınlık eğitim verisi | GNN'nin ayrı test yangını yok | Milas için de yeniden oluşturma (maskeli ve esnetilmiş) veri seti üretmek; ikinci `event_id` |
+| Tek yangınlık eğitim verisi | GNN'nin ayrı test yangını yok | Ağ veya ML tarafı isteyince Milas yeniden oluşturma veri seti (ikinci `event_id`) |
 | ML başlamadı, takvim yok | Gecikme ölçülemiyor | ML iskeleti, `docs/milestones.yaml` |
 
 ### Sonraki dönem
-1. **Milas yeniden oluşturma veri seti:** Ağ ve GNN için ikinci yangın. · yangın · `configs/milas_2021.yaml` ile maskeli ve esnetilmiş veri seti üretilip doğrulanmış olacak.
-2. **Ağ simülasyonunun veri setini okuması ve `main`'e alınması.** · ağ · ağ kodu `main`'de olacak.
-3. **Şema kararlarını kapatmak.** · ekip · `TODO(decision)` kalmayacak.
-4. **`docs/milestones.yaml` doldurulup commit edilmesi.** · ekip · dosya `main`'de olacak.
-5. **ML iskeleti.** · ML · `ml/` `main`'de olacak.
-6. **Çam/maki ayrımıyla iki yangında yeniden kalibrasyon (isteğe bağlı).** · yangın · Marmaris ve Milas birlikte kalibrasyon yangını olacak, üçüncü bir hold-out yangını seçilmiş olacak.
+Yangın tarafı bu noktada duruyor. Veri seti teslim edildi, model donduruldu, hold-out sonucu yazıldı. Ana hattı tıkayan işler ağ, şema ve ML tarafında.
+
+1. **Ağ simülasyonunun `nodes/D1.csv` ve `fire_trace.parquet` okuması, dalın PR ile `main`'e alınması.** · ağ · ağ kodu `main`'de olacak.
+2. **Şema kararlarını kapatmak.** · ekip · `schemas/schemas.yaml`'da `TODO(decision)` kalmayacak.
+3. **`docs/milestones.yaml` doldurulup commit edilmesi.** · ekip · dosya `main`'de, tarihler dolu olacak.
+4. **ML iskeleti.** · ML · `ml/` `main`'de olacak.
+
+**Ağ veya ML tarafı isterse:** Milas yeniden oluşturma veri seti (maskeli ve esnetilmiş), GNN için ikinci yangın. Kod ve girdiler hazır; tek komutla yaklaşık 10 dakikada üretilir.
+
+**Sonraya bırakıldı:** Çam/maki ayrımıyla iki yangında yeniden kalibrasyon. Bu iş ağın yangına dayanıklılığını test etme hedefine katkı vermiyor. Ancak modelin tahmin becerisi iddia edilecekse gerekir; o durumda üçüncü bir hold-out yangını da gerekir.
 
 <!-- progress-report date=2026-12-14 base_sha=3fdb75e -->
 ## İlerleme raporu — 2026-12-14
