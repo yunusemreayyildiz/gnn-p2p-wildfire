@@ -3,6 +3,97 @@
 `gnn-p2p-wildfire` ilerleme raporları, ekip ve danışman için. En yeni rapor en üstte.
 Bölümler `scripts/add_progress_report.py` ile eklenir; bu dosyayı elle düzenlemeyin.
 
+<!-- progress-report date=2026-12-15 base_sha=c69288a -->
+## İlerleme raporu — 2026-12-15
+
+*Denetim progress-auditor ajanı olmadan, doğrudan git ve testlerle yapıldı.*
+
+**Dönem:** 2026-12-14 → 2026-12-15 (1 gün)
+**Kod sürümü:** `main` @ `c69288a` · **Hafta:** takvim tarihleri girilmedi
+**Testler:** 304 geçti, 0 başarısız (`pytest`, `main` @ `c69288a`)
+
+### Özet
+- Milas 2021 hold-out testi tamamlandı. **Marmaris kalibrasyonu Milas'a taşınmıyor.** Dondurulmuş model, ilk geçiş hücreleri çıkarılmış pencere MAE'sinde 16,8 saat hata veriyor. Bu, v0 temel modelinin 4,3 saatinden kötü ve plandaki 10,8 saat eşiğinin üstünde (PR #18).
+- Model hızlı kalıyor, beklendiği gibi geç kalmıyor. Hata −16,5 saat; ilk 12 saatte VIIRS'in gördüğünün 4,6 katı alanı yakıyor. Ağaç örtüsü için SH5, Marmaris'e uydurulmuş bir seçim olarak kalıyor.
+- Test sonuç görülmeden kuruldu: model ve metrikler dondurulmuştu (etiket `v0.1-calibrated`). t0 ve tutuşma noktası kuralı da Milas verisine bakılmadan yazıldı. Sonuçlar görüldükten sonra hiçbir ayar değişmedi.
+- Teslim veri seti `data_fire_v0_hourly_refmask_warp/` ağ sorumlusuna gönderildi.
+- Veri hattı artık her yangın için bir config dosyasıyla çalışıyor.
+
+### Bu dönemde tamamlananlar
+**Yangın modeli**
+- Ayarlar donduruldu ve Milas ölçüt belgesi yazıldı, `docs/milas-holdout-plan.md`. Zaman esnetme inceleme düzeltmeleri de bu PR'da; etiket `v0.1-calibrated` (PR #15, `5beae8a`).
+- Teslim veri seti temiz commit `5beae8a`'dan yeniden üretildi; `TESLIM.md` güncellendi ve veri seti gönderildi.
+- Pencere MAE'si artık ilk geçiş (k = 0) hücreleri olmadan da hesaplanıyor. `evaluate_fire_model.py` her çalıştırma için pencere metriklerini yazıyor. Marmaris'te tüm hücrelerle 2,7 saat, ilk geçiş olmadan 2,9 saat (PR #16, `e82a262`).
+- Milas hold-out çalışmaları ve sonuç notu `docs/fire-model-milas-holdout.md` (PR #18, `c69288a`).
+
+**Veri ve altyapı**
+- Config overlay sistemi `fire_model/config.py`. Tüm veri ve model betikleri `--config` alıyor; Marmaris varsayılan olarak kaldı ve çıktıları değişmedi (PR #16, `0fb2655`).
+- Milas 2021 girdileri hazırlandı (PR #16):
+  - EFFIS 51941;
+  - kendi dNBR yanık alanımız, 15.199 ha (EFFIS ile IoU 0,856);
+  - 14 VIIRS geçişi;
+  - ERA5-Land;
+  - SEVIRI'den t0 = 2021-07-31 12:55 UTC;
+  - üç tutuşma noktası: ana nokta C, duyarlılık için A ve B.
+- SEVIRI indirmesi artık her istekten önce 2 saniye bekliyor ve 403 ya da 429 gelince duruyor (`003c119`). Önceki engelin nedeni Cloudflare WARP'ın ortak çıkış IP'sinin CrowdSec kara listesinde olmasıydı.
+- Belgelerdeki eski veri yolları düzeltildi (PR #17).
+- İlerleme raporu 2026-12-14 güncellemesi (PR #14).
+
+### Milas hold-out sonucu
+Pencere, t0'dan sonraki 47 saat içinde biten ilk 4 VIIRS geçişi (k ≤ 3). Karar, ilk geçiş hücreleri çıkarılmış MAE ile veriliyor.
+
+| Çalışma | MAE, ilk geçiş olmadan | Sapma |
+|---|---|---|
+| C, dondurulmuş model (ana) | 16,8 saat | −16,5 saat |
+| A, dondurulmuş model | 16,7 saat | −16,5 saat |
+| B, dondurulmuş model | 14,4 saat | −14,1 saat |
+| v0 temel modeli (TU5, sabit rüzgâr) | 4,3 saat | −4,0 saat |
+| Marmaris, dondurulmuş model | 2,9 saat | −2,4 saat |
+
+Muhtemel nedenler:
+- SH5 hızlı bir yakıt modeli.
+- Model söndürmeyi içermiyor.
+- Rüzgâr Milas'ta biraz daha güçlü: ilk 48 saatte ortalama 5,3 m/s, Marmaris'te 4,6 m/s. Bu fark tek başına açıklamıyor.
+
+v0 temel modelinin daha iyi sonuç vermesi, TU5'in doğru yakıt olduğunu göstermiyor; aynı model Marmaris'te 22,4 saat hata vermişti.
+
+### Bileşen durumu
+| Bileşen | Sorumlu rol | Durum | Kanıt |
+|---|---|---|---|
+| Yangın modeli (Marmaris yeniden oluşturma) | yangın | tamam | PR #1–#15, etiket `v0.1-calibrated` |
+| Teslim veri seti | yangın | gönderildi | `data_fire_v0_hourly_refmask_warp/`; gönderim git'te doğrulanamaz, kullanıcı teyidi |
+| Tahmin becerisi (hold-out) | yangın | olumsuz sonuç | `docs/fire-model-milas-holdout.md` |
+| Çam/maki ayrımı | atanmadı | plan var, sahibi yok | `docs/vegetation-split-plan.md` |
+| Ağ modeli (OMNeT++) | ağ | dalda, main'e girmedi | `e803f18` (2026-12-12); `network_model/` yok |
+| ML ve veri hattı | ML | başlamadı | `ml/` yok |
+| Takvim | ekip | başlamadı | `docs/milestones.yaml` main'de yok |
+
+### Yol haritası
+`docs/fire-model-roadmap.md`: 13 tamam · 1 devam (12) · 0 bloke · 0 açık karar · 0 başlamadı (kontrol tablosu satırlarından sayıldı, bu raporun PR'ındaki güncellemeyle).
+
+Bu dönemde durumu değişen maddeler:
+- 10: devam → tamam (veri seti gönderildi)
+- 14: başlamadı → tamam (hold-out yapıldı; sonuç olumsuz)
+
+Belge ile kod uyuşmayan maddeler: yok. 10 ve 14. satırlar bu raporla birlikte güncellendi.
+
+### Riskler ve açık kararlar
+| Konu | Etkisi | Gereken |
+|---|---|---|
+| Model tahmin yapamıyor; kalibrasyon tek yangına uydurulmuş | Yangın senaryoları yalnızca gözlenen yangınların yeniden oluşturulması olarak kullanılabilir | Raporlarda modeli "yeniden oluşturma modeli" diye tanıtmak. Tahmin iddiası için yeni bir kalibrasyon ve üçüncü bir hold-out yangını |
+| Ağ modeli `nodes` / `fire_trace` okumuyor, dal `main`'de değil | Ağ deneyleri başlayamıyor | Simülasyonun bu iki tabloyu okuması, dalın PR ile `main`'e alınması |
+| `schemas/schemas.yaml`'da açık `TODO(decision)` kayıtları (7 satır) | Etiketler ve metrikler belirsiz | Şema PR'ı |
+| Tek yangınlık eğitim verisi | GNN'nin ayrı test yangını yok | Milas için de yeniden oluşturma (maskeli ve esnetilmiş) veri seti üretmek; ikinci `event_id` |
+| ML başlamadı, takvim yok | Gecikme ölçülemiyor | ML iskeleti, `docs/milestones.yaml` |
+
+### Sonraki dönem
+1. **Milas yeniden oluşturma veri seti:** Ağ ve GNN için ikinci yangın. · yangın · `configs/milas_2021.yaml` ile maskeli ve esnetilmiş veri seti üretilip doğrulanmış olacak.
+2. **Ağ simülasyonunun veri setini okuması ve `main`'e alınması.** · ağ · ağ kodu `main`'de olacak.
+3. **Şema kararlarını kapatmak.** · ekip · `TODO(decision)` kalmayacak.
+4. **`docs/milestones.yaml` doldurulup commit edilmesi.** · ekip · dosya `main`'de olacak.
+5. **ML iskeleti.** · ML · `ml/` `main`'de olacak.
+6. **Çam/maki ayrımıyla iki yangında yeniden kalibrasyon (isteğe bağlı).** · yangın · Marmaris ve Milas birlikte kalibrasyon yangını olacak, üçüncü bir hold-out yangını seçilmiş olacak.
+
 <!-- progress-report date=2026-12-14 base_sha=3fdb75e -->
 ## İlerleme raporu — 2026-12-14
 

@@ -1,6 +1,7 @@
 # Milas 2021 hold-out: frozen model and metrics, fixed before the run
 
 - Status: written 2026-12-14, before any Milas input was prepared or any Milas run was made. Roadmap phase 6, row 14.
+- Result (2026-12-15): done. The calibration does not transfer; see [`fire-model-milas-holdout.md`](fire-model-milas-holdout.md).
 - Purpose: measure how well the fire model calibrated on Marmaris 2021 predicts a fire it has not seen. This note
   fixes the model and the metrics in advance, so the result cannot be tuned after the fact.
 - Frozen code: git tag `v0.1-calibrated` on the `main` commit that adds this note.
