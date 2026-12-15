@@ -1,0 +1,20 @@
+# Milas 2021, ignition point B: sensitivity run (docs/milas-holdout-plan.md, section 3).
+# Point B (sensitivity): mean position of the 420 first-overpass detections. 6.2 km from C.
+# WorldCover: shrubland; inside the dNBR polygon. Only the ignition point, its ERA5-Land wind series and the output paths differ from
+# milas_2021.yaml (point C, the main run).
+base: milas_2021.yaml
+
+ignition:
+  point:
+    rule: B
+    x: 564750.0
+    y: 4100013.0
+    lon: 27.7281
+    lat: 37.0441
+
+fire_model:
+  wind_source: data/processed/milas_2021/era5land_B/ignition_point.csv
+  output: data/processed/milas_2021/fire_model_B
+  export:
+    out: data/processed/milas_2021/data_fire_v0_B
+    fire_id: MIL2021_v0_B
