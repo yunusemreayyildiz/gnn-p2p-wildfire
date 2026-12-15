@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Marmaris 2021 v0 fire run: inputs on the config.yaml grid -> Rothermel -> arrival time -> nodes / fire_trace.
+"""v0 fire run: inputs on the config grid -> Rothermel -> arrival time -> nodes / fire_trace.
 
-Constant or hourly weather (fire-model-roadmap.md, phases 2 and 6). Settings: config.yaml `fire_model`.
+Constant or hourly weather (fire-model-roadmap.md, phases 2 and 6). Settings: config.yaml `fire_model`; another
+fire with --config (e.g. configs/milas_2021.yaml, an overlay of config.yaml, fire_model/config.py).
 End rule (--end-rule or config `fire_model.end_rule`):
   none             the fire burns every connected burnable cell (v0; nothing slows it after day 1)
   reference_mask   reconstruction mode: only cells within `mask_buffer_m` of the reference burned area
@@ -44,10 +45,10 @@ import sys
 from pathlib import Path
 
 import numpy as np
-import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+from fire_model.config import load_config, processed_dir  # noqa: E402
 from fire_model.inputs import (Grid, buffer_mask, majority_to_grid, map_fuel, read_fuel_lookup,  # noqa: E402
                                read_wind_series, slope_aspect, warp_to_grid, wind_at, wind_from_series)
 from fire_model.rothermel import Moisture, load_fuel_models  # noqa: E402
@@ -103,7 +104,7 @@ def main() -> None:
     ap.add_argument("--time-warp", choices=sorted(TIME_WARPS), help="default: config fire_model.time_warp")
     a = ap.parse_args()
 
-    cfg = yaml.safe_load(a.config.read_text(encoding="utf-8"))
+    cfg = load_config(a.config)
     fm = cfg["fire_model"]
     radius = stencil_radius(a.radius, fm)            # checked before the (slow) input build
     end_rule, buffer_m = end_rule_of(a.end_rule, fm)
@@ -226,7 +227,6 @@ def end_rule_of(arg: str | None, fm: dict) -> tuple[str, float]:
 
 
 TIME_WARPS = {"none", "viirs_area"}
-OVERPASSES = ROOT / "data/processed/viirs_arrival/overpasses.csv"
 
 
 def time_warp_of(arg: str | None, fm: dict) -> str:
@@ -237,10 +237,12 @@ def time_warp_of(arg: str | None, fm: dict) -> str:
     return warp
 
 
-def observed_growth_table(cfg: dict, path: Path = OVERPASSES) -> tuple[np.ndarray, np.ndarray]:
-    """VIIRS overpass times (s from ignition, end of each overpass) and cumulative burned area (ha)."""
+def observed_growth_table(cfg: dict, path: Path | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """VIIRS overpass times (s from ignition, end of each overpass) and cumulative burned area (ha), from
+    `path` (default <paths.processed>/viirs_arrival/overpasses.csv)."""
     import pandas as pd
 
+    path = path or processed_dir(cfg, "viirs_arrival") / "overpasses.csv"
     if not path.exists():
         raise SystemExit(f"time_warp viirs_area needs {path} (scripts/make_viirs_arrival.py)")
     df = pd.read_csv(path)
@@ -389,16 +391,19 @@ def export(cfg, grid, t, flame, elev, codes, duration: float, ds: Path, settings
     return nodes, failed
 
 
-REF_PATH = ROOT / "data/processed/burned_area/ref_burn_fraction_30m.tif"
+def ref_path(cfg: dict) -> Path:
+    """Reference burn-fraction raster of the config's fire (scripts/make_ref_raster.py)."""
+    return processed_dir(cfg, "burned_area") / "ref_burn_fraction_30m.tif"
 
 
 def load_reference(cfg: dict) -> np.ndarray | None:
     """Reference burned-area mask (ref_burn_fraction_30m.tif >= reference.burn_fraction_threshold), or None."""
-    if not REF_PATH.exists():
+    if not ref_path(cfg).exists():
+        print(f"reference: no {ref_path(cfg).relative_to(ROOT)} (run scripts/make_ref_raster.py)")
         return None
     import rasterio
 
-    with rasterio.open(REF_PATH) as src:
+    with rasterio.open(ref_path(cfg)) as src:
         return src.read(1) >= float(cfg["reference"]["burn_fraction_threshold"])
 
 
@@ -417,7 +422,7 @@ def reference_preview(grid: Grid, t: np.ndarray, ref: np.ndarray | None):
         for h in (6, 12, 24, 48):
             print(f"  area burnt after {h:2d} h: {(t <= h * 3600).sum() * grid.cell_size_m**2 / 1e4:7.0f} ha")
     else:
-        print(f"preview: no {REF_PATH.relative_to(ROOT)} (run scripts/make_ref_raster.py)")
+        print("preview: no reference raster")
     return float(t_eq) if t_eq is not None else None
 
 

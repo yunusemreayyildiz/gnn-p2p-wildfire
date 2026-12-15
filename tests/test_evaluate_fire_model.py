@@ -66,3 +66,37 @@ def test_calibration_window_metrics():
     assert m["bias_h"] == pytest.approx(m["mae_h"]) and m["frac_inside"] == 0.5
     assert m["unreached_frac"] == 0.5
     assert m["area_ratio_k1"] == pytest.approx(0.09 / 0.18)    # one 30 m cell burnt by 200 s
+    # without k = 0 only (0,1) is left: unreached, 200 s late
+    assert m["cells_after_k0"] == 1
+    assert m["mae_after_k0_h"] == pytest.approx(200 / 3600) and m["bias_after_k0_h"] == pytest.approx(200 / 3600)
+
+
+def test_window_without_k0_removes_the_free_first_overpass():
+    import calibrate_fire_model as cal
+    # a wide first overpass (0..10 h) that any model scores 0 on, then one cell first seen at k = 1, 2 h early
+    H = 3600.0
+    t_end = np.array([10 * H, 20 * H])
+    first = np.array([0, 0, 0, 1])
+    lo = np.array([np.nan, np.nan, np.nan, 10 * H])
+    hi = np.array([10 * H, 10 * H, 10 * H, 20 * H])
+    t = np.array([1 * H, 5 * H, 9 * H, 8 * H])
+    m = cal.window_metrics(t, lo, hi, first, t_end, 1, 21 * H, 30.0, viirs_area_k1_ha=0.36)
+    assert m["mae_h"] == pytest.approx(0.5)                     # 2 h over 4 cells: looks good
+    assert m["mae_after_k0_h"] == pytest.approx(2.0) and m["bias_after_k0_h"] == pytest.approx(-2.0)
+
+
+def test_window_without_k0_is_nan_when_only_k0_cells():
+    import calibrate_fire_model as cal
+    first = np.array([0, 0])
+    hi = np.array([100.0, 100.0])
+    m = cal.window_metrics(np.array([50.0, 60.0]), np.full(2, np.nan), hi, first, np.array([100.0, 200.0]), 1,
+                           300.0, 30.0, viirs_area_k1_ha=1.0)
+    assert m["cells_after_k0"] == 0 and np.isnan(m["mae_after_k0_h"])
+
+
+def test_window_k_max():
+    H = 3600.0
+    t_end = np.array([1 * H, 15 * H, 49.6 * H, 60 * H])
+    assert ev.window_k_max(t_end, 50.0) == 2
+    with pytest.raises(SystemExit):
+        ev.window_k_max(t_end, 10.0)

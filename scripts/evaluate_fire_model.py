@@ -8,6 +8,10 @@ For every arrival-time raster given (default: data/processed/fire_model/arrival_
   VIIRS           burned/unburned IoU at each overpass; interval-censored arrival-time error on the cells
                   VIIRS saw burning (0 inside the interval, else distance to the nearer bound), signed
                   (+ = model late); cells the model never reaches are counted separately
+  window          the calibration-window metrics of calibrate_fire_model.window_metrics() on the overpasses that end
+                  within --window-h of t0 (default 50 h; run end = last of them + 1 h, later arrivals count as
+                  unreached): window MAE with and without the cells first seen at k = 0
+                  (docs/milas-holdout-plan.md, section 4)
   ROS             head ROS at t0 (spread_30m.tif) and front speed of each run (cell size / |grad t|) on the
                   reference cells, against the Milas 2021 VIIRS range 0.1-23.5 m/min, mean 4.9
                   (Coskuner & Bilgili 2022)
@@ -28,15 +32,14 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
+from calibrate_fire_model import window_metrics  # noqa: E402
 from make_viirs_arrival import arrival_error, overpass_agreement  # noqa: E402
 
-FM = ROOT / "data/processed/fire_model"
-VIIRS = ROOT / "data/processed/viirs_arrival"
+from fire_model.config import load_config, processed_dir  # noqa: E402
 MILAS_ROS = (0.1, 23.5, 4.9)          # m/min: min, max, mean (Coskuner & Bilgili 2022)
 COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600"]     # categorical slots 1-4 (dataviz reference palette)
 INK, INK2, GRID = "#191919", "#666666", "#e6e6e6"
@@ -59,6 +62,14 @@ def signed_arrival_error(t, lo, hi) -> np.ndarray:
     """arrival_error with a sign: + model later than the interval, - earlier, 0 inside."""
     err = arrival_error(t, lo, hi)
     return np.where(np.isfinite(t) & np.isfinite(hi) & (t > hi), err, -err)
+
+
+def window_k_max(t_end_s: np.ndarray, window_h: float) -> int:
+    """Last overpass that ends within window_h of t0; at least overpass 1 (window_metrics needs k = 1)."""
+    k = int(np.searchsorted(t_end_s, window_h * 3600.0, side="right")) - 1
+    if k < 1:
+        raise SystemExit(f"no overpass after the first one ends within {window_h:g} h of t0")
+    return k
 
 
 def front_speed_m_min(t: np.ndarray, cell: float) -> np.ndarray:
@@ -112,16 +123,23 @@ def evaluate(name: str, t: np.ndarray, ref: np.ndarray, lo: np.ndarray, hi: np.n
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--runs", type=Path, nargs="*",
-                    default=[p for p in (FM / "arrival_constant_30m.tif", FM / "arrival_hourly_30m.tif") if p.exists()])
-    ap.add_argument("--config", type=Path, default=ROOT / "config.yaml")
-    ap.add_argument("--out", type=Path, default=FM / "validation")
+                    default=None)
+    ap.add_argument("--config", type=Path, default=ROOT / "config.yaml", help="fire config (default: Marmaris)")
+    ap.add_argument("--out", type=Path, help="default: <fire_model.output>/validation")
+    ap.add_argument("--window-h", type=float, default=50.0,
+                    help="metric window: overpasses ending within this many hours of t0 (default 50)")
     a = ap.parse_args()
+
+    cfg = load_config(a.config)
+    FM = ROOT / cfg["fire_model"]["output"]
+    VIIRS = processed_dir(cfg, "viirs_arrival")
+    if a.runs is None:
+        a.runs = [p for p in (FM / "arrival_constant_30m.tif", FM / "arrival_hourly_30m.tif") if p.exists()]
     if not a.runs:
         raise SystemExit("no arrival rasters; run scripts/run_fire_model.py first")
-
-    cfg = yaml.safe_load(a.config.read_text(encoding="utf-8"))
+    a.out = a.out or FM / "validation"
     cell = float(cfg["grid"]["cell_size_m"])
-    ref = read(ROOT / "data/processed/burned_area/ref_burn_fraction_30m.tif") >= \
+    ref = read(processed_dir(cfg, "burned_area") / "ref_burn_fraction_30m.tif") >= \
         float(cfg["reference"]["burn_fraction_threshold"])
     lo, hi = read(VIIRS / "arrival_interval.tif", 3), read(VIIRS / "arrival_interval.tif", 4)
     first = read(VIIRS / "first_overpass.tif").astype(int)
@@ -129,12 +147,19 @@ def main() -> None:
     t0 = pd.Timestamp(cfg["ignition"]["t0_utc"])
     t_end_s = ((pd.to_datetime(ovp["t_end_utc"]) - t0).dt.total_seconds()).to_numpy()
 
+    k_max = window_k_max(t_end_s, a.window_h)
+    t_run_end = float(t_end_s[k_max]) + 3600.0
+
     a.out.mkdir(parents=True, exist_ok=True)
     results, tables, errors = [], [], {}
     for path in a.runs:
         name = path.stem.replace("arrival_", "").replace("_30m", "")
         t = read(path)
         res, ov, err = evaluate(name, t, ref, lo, hi, first, t_end_s, cell)
+        tw = np.where(np.isfinite(t) & (t <= t_run_end), t, np.inf)
+        res["window"] = dict(k_max=k_max, t_end_h=float(t_end_s[k_max]) / 3600, t_run_end_h=t_run_end / 3600,
+                             **window_metrics(tw, lo, hi, first, t_end_s, k_max, t_run_end, cell,
+                                              float(ovp["cum_cells_ha"].iloc[1])))
         results.append(res)
         tables.append(ov)
         errors[name] = (t, err)
@@ -156,6 +181,10 @@ def main() -> None:
         print(f"  overpass IoU mean {r['overpass_iou_mean']:.3f}; arrival error MAE {F['mae']:.1f} h, "
               f"median {F['median_abs']:.1f} h, signed mean {F['mean_signed']:+.1f} h; inside {F['frac_inside']:.0%}, "
               f"late {F['frac_late']:.0%}, early {F['frac_early']:.0%}; unreached {F['cells_unreached']} cells")
+        w = r["window"]
+        print(f"  window k <= {w['k_max']} ({w['t_end_h']:.1f} h): MAE {w['mae_h']:.1f} h, bias {w['bias_h']:+.1f} h; "
+              f"without k = 0: MAE {w['mae_after_k0_h']:.1f} h, bias {w['bias_after_k0_h']:+.1f} h "
+              f"({w['cells_after_k0']} cells)")
         s = r["front_speed_m_min"]
         print(f"  front speed m/min: median {s['median']:.2f}, mean {s['mean']:.2f}, p90 {s['p90']:.1f}, "
               f"max {s['max']:.0f}; > 23.5: {s['frac_above_max']:.1%}")
@@ -208,7 +237,7 @@ def plot_growth(png, results, tables, ovp, t_end_s, ref_ha, errors, cell):
     ax1.axhline(ref_ha, color=INK2, lw=1, ls="--")
     ax1.annotate(f"reference burned area {ref_ha:,.0f} ha", (0, ref_ha), xytext=(2, 4), textcoords="offset points",
                  color=INK2, fontsize=9)
-    ax1.set_xlabel("hours since ignition (t0 2021-07-29 10:10 UTC)", color=INK)
+    ax1.set_xlabel("hours since ignition (t0)", color=INK)
     ax1.set_ylabel("burned area (ha)", color=INK)
     ax1.set_title("Burned area over time", color=INK, loc="left")
     ax2.set_xlabel("hours since ignition (VIIRS overpass times)", color=INK)

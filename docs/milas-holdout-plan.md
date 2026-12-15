@@ -44,8 +44,29 @@ Same sources and scripts as Marmaris (`docs/data-sources.md`), with the fire's o
 
 - Grid: 30 m, EPSG:32635 (Milas lies in UTM zone 35N), covering the reference burned area plus a margin.
 - DEM (Copernicus GLO-30) and land cover (ESA WorldCover 2020).
-- Ignition time `t0`: last clear SEVIRI scan without fire, cross-checked with the first VIIRS detection (as in
-  `data-sources.md` 2.2). Ignition point: first VIIRS detection cluster.
+- Ignition time `t0`: last clear SEVIRI scan without fire (as in `data-sources.md` 2.2). In Milas the first VIIRS
+  detection comes hours after ignition, so the cross-check with VIIRS only bounds `t0` from above: `t0` rests on
+  SEVIRI alone.
+- VIIRS detections: nominal and high confidence only (the default of `scripts/make_viirs_arrival.py`; `--keep-low`
+  is not used), as for Marmaris.
+- Ignition point, fixed by rule on 2026-12-14 (main point revised the same day, after review), before the Milas
+  SEVIRI data were seen and before any model run. The first Milas VIIRS overpass (k = 0, ending 2021-07-31
+  23:16 UTC) already shows about 4,300 ha: the fire had burned for hours under changing wind, so the upwind end of
+  that cluster, which located the ignition in Marmaris (first overpass about 30 min after ignition), has no
+  particular link to the ignition here. The first SEVIRI fire pixel is the evidence closest in time to ignition.
+  Three points are derived. All three are run and reported. The headline metrics come from point C only.
+  - **C (main):** the first-overpass VIIRS detection nearest to the centre of the first SEVIRI fire pixel in the
+    area of interest (highest FRP if several pixels share the first scan).
+  - **A (sensitivity), the Marmaris method:** the upwind end of the first VIIRS cluster, i.e. the mean of the 3
+    detections of the first overpass furthest towards the direction the wind comes from (Open-Meteo hourly 10 m
+    wind at the hour of `t0`).
+  - **B (sensitivity):** the mean position of all detections of the first overpass.
+
+  Point C goes into `configs/milas_2021.yaml`; A and B into the overlays `configs/milas_2021_A.yaml` and
+  `configs/milas_2021_B.yaml` (`base: milas_2021.yaml`, only `ignition.point` and the output paths differ), since
+  `scripts/run_fire_model.py` reads one ignition point. All three are written before the first run. None of them is
+  replaced or dropped after results are seen (rule 3). If A, B and C give different conclusions, the result note
+  says so.
 - ERA5-Land hourly 10 m wind at the ignition point, covering at least `t0` to the run end.
 - VIIRS arrival intervals and overpasses (`scripts/make_viirs_arrival.py`).
 - Reference burned area: own Sentinel-2 dNBR, as for Marmaris. It is used only for the deployment box and plots,
@@ -65,6 +86,14 @@ suppression dominates, which the model does not represent.
   the interval, else the distance to the nearer bound. Cells the model has not reached by the end of the run count
   with the run end as their arrival. Same code as the calibration: `window_metrics()` in
   `scripts/calibrate_fire_model.py`.
+- **Without the first overpass:** every cell VIIRS first saw at k = 0 has the interval [`t0`, end of k = 0]. In
+  Milas these are about 4,300 ha, hours wide, so they score near zero error almost whatever the model does. The
+  window MAE is therefore reported twice: on all window cells, and on the window cells first seen at k ≥ 1. **The
+  verdict (section 5) uses the value without k = 0.** The Marmaris window MAE without k = 0 is computed with the
+  frozen model and reported beside it (in Marmaris the first overpass came about 30 min after ignition, so the two
+  values should be close; the thresholds stay as in section 5). Computed on 2026-12-14 (commit `ec1c4c0`, frozen
+  settings, hourly wind): all cells 2.7 h (bias -2.2 h), without k = 0 2.9 h (bias -2.4 h, 88,504 cells).
+  Code: `mae_after_k0_h` in `window_metrics()`; `scripts/evaluate_fire_model.py` prints both values for each run.
 
 **Secondary metrics** (reported, not used for the verdict)
 
@@ -78,6 +107,8 @@ suppression dominates, which the model does not represent.
 the missing suppression (see the Marmaris validation note).
 
 ## 5. Verdict (fixed in advance)
+
+All window MAE values in this section are the ones without k = 0 (section 4), for point C.
 
 1. **Does the calibration transfer?** Yes if the frozen model's window MAE on Milas is lower than the baseline's.
 2. **How well?** Compared with the Marmaris window MAE of 2.7 h:
