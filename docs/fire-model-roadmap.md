@@ -110,7 +110,8 @@ gusts 8 m/s), WAF 0.4, TU5 for all tree cover, no crown fire and no spotting.
 - **Done when:** rows validate against the Pydantic models in `generated/models.py`.
 
 **As built (2026-12-06).** `fire_model/export.py`, called by `scripts/run_fire_model.py`; settings in
-`config.yaml`, `fire_model.export`. Output: `data/processed/fire_model/dataset/nodes/D1.csv` and `fire_trace.parquet`.
+`config.yaml`, `fire_model.export`. Output: `nodes/D1.csv` and `fire_trace.parquet` in
+`data/processed/data_fire_v0_<run>/` (first written to `data/processed/fire_model/dataset/`; see below).
 
 - Deployment: `grid` (spacing) or `random` (count, seed) inside a box (default: reference burned-area bounds
   + 1 km). Nodes on non-burnable cells (water, built-up, bare) are skipped. One sink, by default the node

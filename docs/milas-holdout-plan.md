@@ -121,6 +121,7 @@ All window MAE values in this section are the ones without k = 0 (section 4), fo
 
 ## 6. Outputs
 
-- `data/processed/fire_model_milas/`: inputs, arrival rasters, quick-look.
+- `data/processed/milas_2021/fire_model/` (main ignition point), `fire_model_A/`, `fire_model_B/` (alternative
+  points, `configs/milas_2021_A.yaml`, `_B.yaml`): inputs, arrival rasters, quick-look.
 - `docs/fire-model-milas-holdout.md`: the result note, with the numbers of sections 4 and 5, the commit of every
   run, and any deviation from this plan.
