@@ -1,0 +1,7 @@
+.venv/
+data_in/
+output/
+**/__pycache__/
+*.pyc
+FinalProjectFlora/simulations/results/
+FinalProjectFlora/simulations/*.csv

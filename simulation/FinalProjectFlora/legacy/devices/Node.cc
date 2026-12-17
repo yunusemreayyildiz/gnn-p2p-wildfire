@@ -33,8 +33,7 @@ void Node::initialize(){
     }
 }
 
-void Node::broadcastWireless(cMessage *msg)
-{
+void Node::broadcastWireless(cMessage *msg){
     const double speedOfLight = 3e8;
     cModule *parent = getParentModule(); //Get parent module to inspect other submodules (nodes)
     int sentCount = 0;
