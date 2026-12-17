@@ -1,18 +1,33 @@
 #!/usr/bin/env python3
-"""Marmaris 2021 v0 fire run: inputs on the config.yaml grid -> Rothermel -> arrival time -> nodes / fire_trace.
+"""v0 fire run: inputs on the config grid -> Rothermel -> arrival time -> nodes / fire_trace.
 
-Uncalibrated (fire-model-roadmap.md, phases 2 and 6); constant or hourly weather. Settings: config.yaml `fire_model`.
+Constant or hourly weather (fire-model-roadmap.md, phases 2 and 6). Settings: config.yaml `fire_model`; another
+fire with --config (e.g. configs/milas_2021.yaml, an overlay of config.yaml, fire_model/config.py).
+End rule (--end-rule or config `fire_model.end_rule`):
+  none             the fire burns every connected burnable cell (v0; nothing slows it after day 1)
+  reference_mask   reconstruction mode: only cells within `mask_buffer_m` of the reference burned area
+                   (ref_burn_fraction_30m.tif >= reference.burn_fraction_threshold) can burn. Final-area IoU is
+                   then no longer a validation; the VIIRS arrival-time error still is.
+Time warp (--time-warp or config `fire_model.time_warp`, fire_model/timewarp.py):
+  none             arrival times as modelled
+  viirs_area       arrival times stretched so the burned-area growth (as a fraction of the final area) follows
+                   the VIIRS cumulative area at each overpass (viirs_arrival/overpasses.csv). Where and in which
+                   order cells burn is unchanged; the VIIRS arrival-time error is then no longer a validation.
+                   The unwarped raster is written as well; the dataset and the quick-look use the warped times.
 
 Outputs (config `fire_model.output`, default data/processed/fire_model/):
   inputs_30m.tif     band 1 elevation (m), 2 slope (deg), 3 aspect (deg, downslope), 4 land-cover class
   fuel_30m.tif       fuel model number (Scott & Burgan, e.g. 165 = TU5; 0 = non-burnable)
   spread_30m.tif     band 1 head ROS (m/min), 2 direction of max spread (deg), 3 length-to-breadth ratio (wind at t0)
-  arrival_<weather>_30m.tif   arrival time (s from ignition), NaN = never reached
-  quicklook_<weather>.png     arrival time (h) with the reference burned-area outline and the nodes
+  arrival_<run>_30m.tif       arrival time (s from ignition), NaN = never reached; <run> = weather, plus
+                              "_refmask" with the reference_mask end rule and "_warp" for the warped times
+                              (e.g. arrival_hourly_refmask_30m.tif, arrival_hourly_refmask_warp_30m.tif)
+  quicklook_<run>.png         arrival time (h) with the reference burned-area outline and the nodes
 Weather (--weather or config `fire_model.weather`): constant = 10 m wind at t0; hourly = ERA5-Land wind at the
 ignition point, one value per hour (fire_model/spread.py, arrival_time_unsteady), run to `t_end_h`.
-Dataset (out_dir argument, default config `fire_model.export.out` + "_<weather>"; fire_id is config
-`fire_model.export.fire_id` + "_<weather>", so constant and hourly runs stay separate): nodes/<deployment_id>.csv,
+Dataset (out_dir argument, default config `fire_model.export.out` + "_<run>"; fire_id is config
+`fire_model.export.fire_id` + "_<run>", so variants with different arrival times stay separate, e.g.
+data_fire_v0_hourly_refmask_warp / MAR2021_v0_hourly_refmask_warp): nodes/<deployment_id>.csv,
 fire_trace.parquet (failure_model fire and matched random) and fire_run.json (code commit, settings) from
 fire_model/export.py, then checked with validate_dataset.py --fire-only (exit 1 on errors). --no-export skips it.
 A shape-only preview is printed: IoU with the reference at the time the modelled area equals the reference
@@ -30,16 +45,17 @@ import sys
 from pathlib import Path
 
 import numpy as np
-import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from fire_model.inputs import (Grid, majority_to_grid, map_fuel, read_fuel_lookup, slope_aspect,  # noqa: E402
-                               read_wind_series, warp_to_grid, wind_at, wind_from_series)
+from fire_model.config import load_config, processed_dir  # noqa: E402
+from fire_model.inputs import (Grid, buffer_mask, majority_to_grid, map_fuel, read_fuel_lookup,  # noqa: E402
+                               read_wind_series, slope_aspect, warp_to_grid, wind_at, wind_from_series)
 from fire_model.rothermel import Moisture, load_fuel_models  # noqa: E402
 from fire_model.export import (Deployment, deploy_nodes, fire_rows, flame_length_at_arrival,  # noqa: E402
                                random_rows, validate_fire_only, write_dataset)
 from fire_model.spread import arrival_time, arrival_time_unsteady, surface_fire_grid  # noqa: E402
+from fire_model.timewarp import warp_to_growth  # noqa: E402
 
 
 def write_tif(path: Path, grid: Grid, bands: list[np.ndarray], nodata=None, **tags) -> None:
@@ -84,11 +100,16 @@ def main() -> None:
     ap.add_argument("--rebuild", action="store_true", help="re-warp DEM and land cover")
     ap.add_argument("--no-export", action="store_true", help="skip nodes / fire_trace")
     ap.add_argument("--weather", choices=["constant", "hourly"], help="wind (default: config fire_model.weather)")
+    ap.add_argument("--end-rule", choices=sorted(END_RULES), help="default: config fire_model.end_rule")
+    ap.add_argument("--time-warp", choices=sorted(TIME_WARPS), help="default: config fire_model.time_warp")
     a = ap.parse_args()
 
-    cfg = yaml.safe_load(a.config.read_text(encoding="utf-8"))
+    cfg = load_config(a.config)
     fm = cfg["fire_model"]
     radius = stencil_radius(a.radius, fm)            # checked before the (slow) input build
+    end_rule, buffer_m = end_rule_of(a.end_rule, fm)
+    warp = time_warp_of(a.time_warp, fm)
+    obs = observed_growth_table(cfg) if warp == "viirs_area" else None     # fail before the slow spread
     grid = Grid.from_config(cfg)
     out = ROOT / fm["output"]
     out.mkdir(parents=True, exist_ok=True)
@@ -104,6 +125,12 @@ def main() -> None:
     write_tif(out / "fuel_30m.tif", grid, [numbers], nodata=0, lookup=lookup_path.name)
     print("fuel (ha):", {c: round(float((codes == c).sum()) * grid.cell_size_m**2 / 1e4)
                          for c in np.unique(codes)})
+    ref = load_reference(cfg)
+    spread_codes = codes          # fuel for the spread; `codes` (land cover) stays for the nodes and their fuel
+    if end_rule == "reference_mask":
+        spread_codes, allowed = apply_reference_mask(codes, ref, buffer_m, grid.cell_size_m)
+        print(f"end rule reference_mask: burnable only within {buffer_m:g} m of the reference "
+              f"({allowed.sum() * grid.cell_size_m**2 / 1e4:.0f} ha)")
 
     waf = a.waf if a.waf is not None else float(fm["wind_adjustment_factor"])
     weather = a.weather or fm.get("weather", "constant")
@@ -115,7 +142,7 @@ def main() -> None:
           f"moisture D{dead}L{live}; weather {weather}")
 
     def fields_for(speed10, dir_from):
-        return surface_fire_grid(codes, models, moisture, wind_m_s=waf * speed10, wind_from_deg=dir_from,
+        return surface_fire_grid(spread_codes, models, moisture, wind_m_s=waf * speed10, wind_from_deg=dir_from,
                                  slope_deg=slope, aspect_deg=aspect, with_heat=True)
 
     ros, dmax, lb, heat = fields_for(ws10, wd10)
@@ -128,7 +155,7 @@ def main() -> None:
     ip = cfg["ignition"]["point"]
     ign = grid.cell_of(ip["x"], ip["y"])
     if not burn[ign]:
-        raise SystemExit(f"ignition cell {ign} is not burnable (land cover {lc[ign]}, fuel {codes[ign]})")
+        raise SystemExit(f"ignition cell {ign} is not burnable (land cover {lc[ign]}, fuel {spread_codes[ign]})")
     import time
     tic = time.perf_counter()
     t_end = None                                     # constant weather runs until the fire stops
@@ -151,26 +178,101 @@ def main() -> None:
     else:
         raise SystemExit(f"weather must be constant or hourly, not {weather!r}")
     print(f"spread ({weather}): {time.perf_counter() - tic:.1f} s")
-    arrival_path = out / f"arrival_{weather}_30m.tif"
-    write_tif(arrival_path, grid, [np.where(np.isfinite(t), t, np.nan).astype("float32")],
-              nodata=float("nan"), t0_utc=cfg["ignition"]["t0_utc"], ignition_cell=ign, waf=waf,
-              moisture=f"D{dead}L{live}", wind_10m=wind_desc, stencil_radius=radius,
-              fuel_lookup=lookup_path.name, status=f"v0, uncalibrated, {weather} weather")
+    tags = dict(t0_utc=cfg["ignition"]["t0_utc"], ignition_cell=ign, waf=waf, moisture=f"D{dead}L{live}",
+                wind_10m=wind_desc, stencil_radius=radius, fuel_lookup=lookup_path.name, end_rule=end_rule,
+                mask_buffer_m=buffer_m)
+    arrival_path = out / f"arrival_{run_name(weather, end_rule)}_30m.tif"
+    write_tif(arrival_path, grid, [np.where(np.isfinite(t), t, np.nan).astype("float32")], nodata=float("nan"),
+              status=run_status(weather, end_rule), time_warp="none", **tags)
     print(f"arrival: -> {arrival_path.relative_to(ROOT)}")
+    if warp == "viirs_area":
+        t = warp_to_growth(t, *obs)
+        warp_path = out / f"arrival_{run_name(weather, end_rule, warp)}_30m.tif"
+        write_tif(warp_path, grid, [np.where(np.isfinite(t), t, np.nan).astype("float32")], nodata=float("nan"),
+                  status=run_status(weather, end_rule, warp), time_warp=warp, **tags)
+        print(f"time warp viirs_area: last arrival {np.nanmax(np.where(np.isfinite(t), t, np.nan)) / 3600:.1f} h; "
+              f"-> {warp_path.relative_to(ROOT)}")
+    run, status = run_name(weather, end_rule, warp), run_status(weather, end_rule, warp)
 
-    ref, t_eq = reference_preview(cfg, grid, t)
+    t_eq = reference_preview(grid, t, ref)
     nodes, failed, n_err = None, None, 0
     if not a.no_export:
         settings = dict(wind_adjustment_factor=waf, moisture_scenario=f"D{dead}L{live}", fuel_lookup=lookup_path.name,
                         stencil_radius=radius, ignition_cell=list(ign), weather=wind_desc, weather_mode=weather,
-                        wind_10m_m_s=round(ws10, 3), wind_from_deg=round(wd10, 1))   # wind at t0, both modes
-        fire_id, ds = run_ids(fm["export"], weather, a.out_dir)
+                        wind_10m_m_s=round(ws10, 3), wind_from_deg=round(wd10, 1),   # wind at t0, both modes
+                        end_rule=end_rule, mask_buffer_m=buffer_m if end_rule == "reference_mask" else None,
+                        time_warp=warp)
+        fire_id, ds = run_ids(fm["export"], weather, a.out_dir, end_rule, warp)
         duration = export_duration(fm["export"]["duration"], ref, t_eq, t, grid.cell_size_m, t_end)
-        nodes, failed = export(cfg, grid, t, flame, elev, codes, duration, ds, settings, fire_id)
+        nodes, failed = export(cfg, grid, t, flame, elev, codes, duration, ds, settings, fire_id, status)
         n_err = validate_fire_only(ds)
-    quicklook(grid, t, ign, ref, nodes, failed, out / f"quicklook_{weather}.png", weather)
+    quicklook(grid, t, ign, ref, nodes, failed, out / f"quicklook_{run}.png", status)
     if n_err:
         raise SystemExit(f"dataset {ds} has {n_err} validation error(s)")
+
+
+END_RULES = {"none", "reference_mask"}
+
+
+def end_rule_of(arg: str | None, fm: dict) -> tuple[str, float]:
+    """End rule (--end-rule, else config `end_rule`, default none) and the mask buffer in m (config
+    `mask_buffer_m`, default 0; must be >= 0)."""
+    rule = arg or fm.get("end_rule", "none")
+    if rule not in END_RULES:
+        raise SystemExit(f"end_rule must be one of {sorted(END_RULES)}, got {rule!r}")
+    buffer_m = float(fm.get("mask_buffer_m", 0))
+    if not buffer_m >= 0:
+        raise SystemExit(f"config fire_model.mask_buffer_m must be >= 0, got {buffer_m:g}")
+    return rule, buffer_m
+
+
+TIME_WARPS = {"none", "viirs_area"}
+
+
+def time_warp_of(arg: str | None, fm: dict) -> str:
+    """Time warp (--time-warp, else config `time_warp`, default none)."""
+    warp = arg or fm.get("time_warp", "none")
+    if warp not in TIME_WARPS:
+        raise SystemExit(f"time_warp must be one of {sorted(TIME_WARPS)}, got {warp!r}")
+    return warp
+
+
+def observed_growth_table(cfg: dict, path: Path | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """VIIRS overpass times (s from ignition, end of each overpass) and cumulative burned area (ha), from
+    `path` (default <paths.processed>/viirs_arrival/overpasses.csv)."""
+    import pandas as pd
+
+    path = path or processed_dir(cfg, "viirs_arrival") / "overpasses.csv"
+    if not path.exists():
+        raise SystemExit(f"time_warp viirs_area needs {path} (scripts/make_viirs_arrival.py)")
+    df = pd.read_csv(path)
+    t0 = pd.Timestamp(cfg["ignition"]["t0_utc"])
+    t0 = t0.tz_localize("UTC") if t0.tzinfo is None else t0
+    t = (pd.to_datetime(df["t_end_utc"], utc=True) - t0).dt.total_seconds().to_numpy()
+    return t, df["cum_cells_ha"].to_numpy(dtype=float)
+
+
+def run_name(weather: str, end_rule: str, warp: str = "none") -> str:
+    """Name of a run's arrival raster and quick-look: the weather mode, plus _refmask in reconstruction mode and
+    _warp with a time warp, so a variant does not overwrite the baselines used in the validation note."""
+    return weather + ("_refmask" if end_rule == "reference_mask" else "") + ("_warp" if warp != "none" else "")
+
+
+def run_status(weather: str, end_rule: str, warp: str = "none") -> str:
+    if end_rule == "reference_mask":
+        s = f"v0, calibration first pass, {weather} weather, reconstruction mode (reference mask)"
+    else:
+        s = f"v0, {weather} weather, no end rule"
+    return s + (", times warped to the VIIRS area growth" if warp == "viirs_area" else "")
+
+
+def apply_reference_mask(codes: np.ndarray, ref: np.ndarray | None, buffer_m: float, cell_size_m: float):
+    """Fuel codes with every cell farther than buffer_m from the reference burned area set to NB (non-burnable),
+    and the mask of cells that may burn."""
+    if ref is None:
+        raise SystemExit("end_rule reference_mask needs the reference raster (scripts/make_ref_raster.py)")
+    allowed = buffer_mask(ref, buffer_m, cell_size_m)
+    return np.where(allowed, codes, "NB"), allowed
 
 
 def hourly_t_end_s(fm: dict) -> float:
@@ -208,19 +310,27 @@ def hourly_wind(csv_path: Path, t_end_s: float):
     return breaks, [(float(s), float(d)) for s, d in zip(speed, frm)]
 
 
-def run_ids(ex: dict, weather: str, out_dir: Path | None = None) -> tuple[str, Path]:
-    """fire_id and dataset directory of a run: the weather mode is appended to both config values, so a constant
-    and an hourly run never share a fire_id (splits are per fire_id) or overwrite each other's dataset.
-    An explicit out_dir is used as given."""
-    fire_id = f"{ex['fire_id']}_{weather}"
-    ds = Path(out_dir) if out_dir else ROOT / f"{ex['out']}_{weather}"
+def run_ids(ex: dict, weather: str, out_dir: Path | None = None, end_rule: str = "none",
+            warp: str = "none") -> tuple[str, Path]:
+    """fire_id and dataset directory of a run: run_name (the weather mode, plus _refmask and _warp) is appended
+    to both config values, so two variants with different arrival times never share a fire_id (the trace's key)
+    or overwrite each other's dataset. An explicit out_dir is used as given."""
+    run = run_name(weather, end_rule, warp)
+    fire_id = f"{ex['fire_id']}_{run}"
+    ds = Path(out_dir) if out_dir else ROOT / f"{ex['out']}_{run}"
     return fire_id, ds
 
 
 def export_duration(rule, ref, t_eq, t: np.ndarray, cell_size_m: float, t_end_s: float | None) -> float:
-    """Failure cut-off (s) for the dataset: `rule` in seconds, or "reference_area" = the time the modelled area
+    """Failure cut-off (s) for the dataset: `rule` in seconds; "run_end" = the end of the run (t_end_s for hourly
+    weather, else the last arrival, i.e. when the fire stops); or "reference_area" = the time the modelled area
     equals the reference area (t_eq from reference_preview). Tells a missing reference raster (ref None) apart
     from a fire that never burns as much as the reference within the run (t_eq None)."""
+    if rule == "run_end":
+        if t_end_s is not None:
+            return float(t_end_s)
+        reached = t[np.isfinite(t)]
+        return float(reached.max()) if reached.size else 0.0
     if rule != "reference_area":
         return float(rule)
     if ref is None:
@@ -236,7 +346,7 @@ def export_duration(rule, ref, t_eq, t: np.ndarray, cell_size_m: float, t_end_s:
     return float(t_eq)
 
 
-def export(cfg, grid, t, flame, elev, codes, duration: float, ds: Path, settings: dict, fire_id: str):
+def export(cfg, grid, t, flame, elev, codes, duration: float, ds: Path, settings: dict, fire_id: str, status: str):
     ex = cfg["fire_model"]["export"]
     d = ex["deployment"]
     if d.get("box"):
@@ -250,12 +360,13 @@ def export(cfg, grid, t, flame, elev, codes, duration: float, ds: Path, settings
                      int(d.get("n_nodes", 100)), int(d.get("seed", 0)),
                      tuple(d["sink_xy"]) if d.get("sink_xy") else None)
     ip = cfg["ignition"]["point"]
-    nodes = deploy_nodes(dep, grid, elev, codes, far_from=(ip["x"], ip["y"]))
+    nodes = deploy_nodes(dep, grid, elev, codes, far_from=(ip["x"], ip["y"]))   # unmasked fuel: nodes outside the
+    # reference mask are placed (and survive) as in an unmasked run
 
     fire = fire_rows(nodes, grid, fire_id, t, flame, duration, float(ex.get("fail_margin_s", 0)))
     rows = fire + random_rows(fire, int(ex.get("random_seed", 0)))
     info = dict(
-        fire_ids=[fire_id], deployment_ids=[dep.deployment_id], status="v0, uncalibrated",
+        fire_ids=[fire_id], deployment_ids=[dep.deployment_id], status=status,
         event_id=ex.get("event_id", fire_id),
         split_rule=("assign the split per event_id: every fire_id of one event (e.g. weather variants) "
                     "goes in the same split"),
@@ -280,15 +391,26 @@ def export(cfg, grid, t, flame, elev, codes, duration: float, ds: Path, settings
     return nodes, failed
 
 
-def reference_preview(cfg: dict, grid: Grid, t: np.ndarray):
-    """Reference mask (or None) and the time the modelled area equals the reference area (or None)."""
+def ref_path(cfg: dict) -> Path:
+    """Reference burn-fraction raster of the config's fire (scripts/make_ref_raster.py)."""
+    return processed_dir(cfg, "burned_area") / "ref_burn_fraction_30m.tif"
+
+
+def load_reference(cfg: dict) -> np.ndarray | None:
+    """Reference burned-area mask (ref_burn_fraction_30m.tif >= reference.burn_fraction_threshold), or None."""
+    if not ref_path(cfg).exists():
+        print(f"reference: no {ref_path(cfg).relative_to(ROOT)} (run scripts/make_ref_raster.py)")
+        return None
     import rasterio
 
-    ref_path = ROOT / "data/processed/burned_area/ref_burn_fraction_30m.tif"
-    ref, t_eq = None, None
-    if ref_path.exists():
-        with rasterio.open(ref_path) as src:
-            ref = src.read(1) >= float(cfg["reference"]["burn_fraction_threshold"])
+    with rasterio.open(ref_path(cfg)) as src:
+        return src.read(1) >= float(cfg["reference"]["burn_fraction_threshold"])
+
+
+def reference_preview(grid: Grid, t: np.ndarray, ref: np.ndarray | None):
+    """The time the modelled area equals the reference area (or None), with a printed shape preview."""
+    t_eq = None
+    if ref is not None:
         n_ref = int(ref.sum())
         reached = np.sort(t[np.isfinite(t)])
         if len(reached) >= n_ref:
@@ -300,12 +422,11 @@ def reference_preview(cfg: dict, grid: Grid, t: np.ndarray):
         for h in (6, 12, 24, 48):
             print(f"  area burnt after {h:2d} h: {(t <= h * 3600).sum() * grid.cell_size_m**2 / 1e4:7.0f} ha")
     else:
-        print(f"preview: no {ref_path.relative_to(ROOT)} (run scripts/make_ref_raster.py)")
-    return ref, (float(t_eq) if t_eq is not None else None)
+        print("preview: no reference raster")
+    return float(t_eq) if t_eq is not None else None
 
 
-def quicklook(grid: Grid, t: np.ndarray, ign, ref, nodes, failed, png: Path, weather: str) -> None:
-
+def quicklook(grid: Grid, t: np.ndarray, ign, ref, nodes, failed, png: Path, status: str) -> None:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -314,10 +435,12 @@ def quicklook(grid: Grid, t: np.ndarray, ign, ref, nodes, failed, png: Path, wea
     xk, yk = x / 1000, y / 1000
     extent = (xk[0] - 0.015, xk[-1] + 0.015, yk[-1] - 0.015, yk[0] + 0.015)
     th = np.where(np.isfinite(t), t / 3600, np.nan)
-    vmax = min(np.nanmax(th), 72)
+    vmax = float(np.nanmax(th))       # every burned cell is drawn (a warped run burns until ~158 h)
+    levels = [h for h in (1, 3, 6, 12, 24, 48, 72, 96, 120, 144) if h < vmax]
     fig, ax = plt.subplots(figsize=(10, 10), constrained_layout=True)
-    im = ax.imshow(np.where(th <= vmax, th, np.nan), extent=extent, origin="upper", cmap="inferno_r", vmin=0, vmax=vmax)
-    ax.contour(xk, yk, th, levels=[1, 3, 6, 12, 24, 48], colors="k", linewidths=0.7)
+    im = ax.imshow(th, extent=extent, origin="upper", cmap="inferno_r", vmin=0, vmax=vmax)
+    if levels:
+        ax.contour(xk, yk, th, levels=levels, colors="k", linewidths=0.7)
     if ref is not None:
         ax.contour(xk, yk, ref.astype(float), levels=[0.5], colors="c", linewidths=1.2)
     ax.plot(xk[ign[1]], yk[ign[0]], "c*", ms=14)
@@ -330,8 +453,8 @@ def quicklook(grid: Grid, t: np.ndarray, ign, ref, nodes, failed, png: Path, wea
         ax.legend(loc="lower left", fontsize=8)
     ax.set_xlabel("UTM 35N easting (km)")
     ax.set_ylabel("northing (km)")
-    ax.set_title(f"Marmaris 2021, v0 (uncalibrated, {weather} weather): arrival time (h)\n"
-                 "black: 1, 3, 6, 12, 24, 48 h; cyan: reference burned area (own Sentinel-2 dNBR)")
+    ax.set_title(f"Marmaris 2021 ({status}): arrival time (h)\n"
+                 f"black: {', '.join(map(str, levels))} h; cyan: reference burned area (own Sentinel-2 dNBR)")
     fig.colorbar(im, ax=ax, shrink=0.7, label="arrival time (h)")
     fig.savefig(png, dpi=110)
     print(f"quick-look: -> {png.relative_to(ROOT)}")

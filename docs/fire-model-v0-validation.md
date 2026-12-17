@@ -134,3 +134,71 @@ Caveats:
   but the Kucuk et al. (2015) custom models are the physically grounded alternative.
 - One fire with no hold-out: these numbers measure fit, not predictive skill. Milas 2021 (same week and
   province) is the natural hold-out.
+
+## Reconstruction mode: reference mask (2026-12-14)
+
+Hand-over setting (roadmap phase 6): hourly wind, wind adjustment factor 0.5, tree cover and shrubland SH5, and
+only cells within 60 m of the reference burned area can burn (`end_rule: reference_mask`, 12,368 ha).
+Reproduce:
+
+```bash
+python scripts/run_fire_model.py                     # config defaults; about 4 min
+python scripts/evaluate_fire_model.py --runs data/processed/fire_model/arrival_hourly_refmask_30m.tif \
+    data/processed/fire_model/calibrated/arrival_calibrated_hourly_30m.tif --out data/processed/fire_model/validation_refmask
+```
+
+| Metric | Unmasked (SH5, hourly) | Reference mask |
+|---|---|---|
+| Area after 12 h / 24 h / 48 h | 7,817 / 24,330 ha / – | 6,561 / 12,193 / 12,193 ha |
+| Area at the last overpass (158 h) | 28,346 ha | 12,193 ha |
+| IoU / precision / recall at 158 h | 0.38 / 0.38 / 1.00 | 0.88 / 0.89 / 1.00 (not a validation: masked) |
+| Overpass IoU, mean | 0.36 | 0.76 |
+| Arrival error vs VIIRS: MAE / median / signed mean | 13.6 / 0.0 / −13.4 h | 13.5 / 0.0 / −13.2 h |
+| Cells inside / late / early | 50 / 11 / 39 % | 50 / 11 / 39 % |
+
+Reading:
+
+- The mask removes the burning outside the reference: the footprint is right by construction.
+- It does not change the timing. The fire fills the mask by about 24 h; the real fire grew until about day 3
+  (8,586 ha at 50 h). Cells VIIRS first saw on day 2 or later burn early, which gives the −13 h signed error.
+- For the network model this means that every fire failure falls in the first day. Lead-time results on this
+  dataset describe a fast fire. A per-cell clamp of arrival times to the VIIRS intervals, or the physical slow-down
+  planned for v1, would spread the failures over the real three days. The time warp below does it first.
+- Run with the deployment of `config.yaml` (grid, 1 km): 239 nodes, 120 fail (all inside the mask).
+
+## Time warp to the VIIRS area growth (2026-12-14)
+
+Hand-over setting since 2026-12-14 (`time_warp: viirs_area`, `fire_model/timewarp.py`). Each arrival time is mapped
+to the time at which the observed fire had burned the same fraction of its final area: VIIRS cumulative area at each
+overpass, linear in between. Where and in which order cells burn stays as modelled; only the clock changes.
+Reproduce:
+
+```bash
+python scripts/run_fire_model.py                     # writes arrival_hourly_refmask_30m.tif and ..._warp_30m.tif
+python scripts/evaluate_fire_model.py --runs data/processed/fire_model/arrival_hourly_refmask_warp_30m.tif \
+    data/processed/fire_model/arrival_hourly_refmask_30m.tif --out data/processed/fire_model/validation_warp
+```
+
+| Metric | Reference mask | Mask + time warp |
+|---|---|---|
+| Area after 12 h / 24 h / 48 h | 6,561 / 12,193 / 12,193 ha | 6,131 / 8,442 / 9,623 ha |
+| Overpass IoU, mean | 0.76 | 0.80 |
+| Arrival error vs VIIRS: MAE / median / signed mean | 13.5 / 0.0 / −13.2 h | 10.0 / 0.5 / −0.5 h |
+| Cells inside / late / early | 50 / 11 / 39 % | 48 / 21 / 31 % |
+| Front speed: median / p90 (m/min) | 10.3 / 25.0 | 3.9 / 15.6 |
+| Fire failures (239 nodes, 120 fail): first 24 h / after 24 h | 120 / 0 | 83 / 37 (last at 152.5 h) |
+
+Reading:
+
+- The warp removes the overall bias (−13.2 h → −0.5 h) and spreads the node failures over the observed six days.
+  The median front speed, 3.9 m/min, is now close to the Milas 2021 mean (4.9 m/min).
+- It cannot fix the order: 52 % of the cells are still outside their VIIRS interval, now in both directions
+  (21 % late, 31 % early). Those are places the model reaches earlier or later than its neighbours in the real fire.
+  A per-cell clamp to the VIIRS intervals would address them.
+- The growth curve comes from the same VIIRS data, so these arrival errors are no longer a validation. The
+  model's predictive skill is measured only on Milas 2021 without the mask and the warp.
+- Flame lengths are still those of the unwarped run (the fire behaviour at arrival), not recomputed for the new times.
+- The warped clock is not consistent with the hourly weather. The spread used the ERA5-Land wind at the modelled
+  time: a cell modelled at hour 10 and warped to hour 60 keeps the hour-10 wind direction, spread rate and flame
+  length. The front speed above (3.9 m/min) is measured on the stretched clock, not computed by Rothermel for the
+  weather at that time, so it is a consequence of the warp and should not be cited as model output.

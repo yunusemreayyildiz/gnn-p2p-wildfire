@@ -26,3 +26,5 @@ simulation/FinalProjectFlora/**/*_m.h
 simulation/FinalProjectFlora/**/*.o
 simulation/FinalProjectFlora/**/*.d
 simulation/FinalProjectFlora/**/.qtenvrc
+# reports
+reports/*

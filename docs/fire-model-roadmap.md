@@ -87,8 +87,8 @@ with zero errors. The rest of the team can then work on real fire-driven failure
 **Done when:** a Marmaris arrival-time GeoTIFF exists and looks plausible against the dNBR layer in QGIS.
 
 **As built (`fire_model/inputs.py`, `scripts/run_fire_model.py`, settings in `config.yaml` `fire_model`):**
-fuel comes from ESA WorldCover (`fire_model/fuel_lookup_worldcover.csv`: tree cover TU5, shrubland SH5,
-grassland/cropland GR2), not CORINE, which needs a CLMS login. WorldCover cannot separate pine from maquis.
+fuel comes from ESA WorldCover (`fire_model/fuel_lookup_worldcover.csv`: tree cover TU5 in v0, SH5 since
+phase 6; shrubland SH5, grassland/cropland GR2), not CORINE, which needs a CLMS login. WorldCover cannot separate pine from maquis.
 Wind: ERA5-Land at the ignition point at t0, 4.8 m/s from 309°, WAF 0.4. Moisture D1L1. Runtime about 5 s.
 
 First look (2026-12-06), before any calibration: the fire runs south-east as observed, but far too slowly:
@@ -110,7 +110,8 @@ gusts 8 m/s), WAF 0.4, TU5 for all tree cover, no crown fire and no spotting.
 - **Done when:** rows validate against the Pydantic models in `generated/models.py`.
 
 **As built (2026-12-06).** `fire_model/export.py`, called by `scripts/run_fire_model.py`; settings in
-`config.yaml`, `fire_model.export`. Output: `data/processed/fire_model/dataset/nodes/D1.csv` and `fire_trace.parquet`.
+`config.yaml`, `fire_model.export`. Output: `nodes/D1.csv` and `fire_trace.parquet` in
+`data/processed/data_fire_v0_<run>/` (first written to `data/processed/fire_model/dataset/`; see below).
 
 - Deployment: `grid` (spacing) or `random` (count, seed) inside a box (default: reference burned-area bounds
   + 1 km). Nodes on non-burnable cells (water, built-up, bare) are skipped. One sink, by default the node
@@ -157,8 +158,8 @@ Also:
   - t0, CRS, grid, duration rule and every model setting.
 - CI: `scripts/make_synthetic_fire_dataset.py` (3 × 3 km analytic world, 2 fires × 2 deployments, about 1 s)
   followed by `validate_dataset.py --fire-only --strict`. The same chain is covered by `tests/test_fire_dataset.py`.
-- Hand-over: zip `data/processed/data_fire_v0_<weather>/`, made from a clean commit (`fire_run.json` without `-dirty`).
-  The network owner adds `scenario_manifest.parquet` (fire_id `MAR2021_v0_<weather>`, e.g. `MAR2021_v0_hourly`, deployment `D1`, failure models
+- Hand-over: zip `data/processed/data_fire_v0_<run>/` (`<run>` = weather, plus `_refmask` and `_warp`), made from a clean commit (`fire_run.json` without `-dirty`).
+  The network owner adds `scenario_manifest.parquet` (fire_id `MAR2021_v0_<run>`, e.g. `MAR2021_v0_hourly_refmask_warp`, deployment `D1`, failure models
   `fire` and `random`, protocol, seed, split; the same split for every fire_id of event `MAR2021`) and `network_telemetry/`. Then the full validator runs without
   `--fire-only`.
 
@@ -189,15 +190,26 @@ Also:
     Reproduced exactly from the clean commit `7da7a2f` on 2026-12-07 (all 27 runs, every metric; see the
     provenance note in the validation note). Runs record their commit in `sweep_meta.json`.
   - Nothing slows the fire after day 1: by 24 h it covers 2.2 times the reference area.
-- Open decisions:
-  1. Adopt tree cover as SH5 in `fuel_lookup_worldcover.csv` (and in the hand-over dataset)?
-  2. End rule for the hand-over: a time cut, spread limited to the reference burned area plus a buffer
-     (reconstruction mode; final-area IoU is then no longer a validation), or a physical slow-down
-     (hourly fuel moisture, suppression).
+- Decided 2026-12-07: tree cover is SH5 in `fuel_lookup_worldcover.csv` for now (provisional; revisit after a
+  pine/maquis split, see [`vegetation-split-plan.md`](vegetation-split-plan.md), and after the Milas hold-out).
+- Decided 2026-12-14: end rule and weather mode for the hand-over.
+  - Weather: hourly; wind adjustment factor 0.5 (0.5–0.6 best in the sweep with hourly wind).
+  - End rule: reconstruction mode (`end_rule: reference_mask`): only cells within `mask_buffer_m` = 60 m of the
+    reference burned area can burn. The dataset runs to `t_end_h` (`duration: run_end`).
+    Final-area IoU is no longer a validation; the VIIRS arrival-time error still is.
+  - Rejected: a time cut keeps only the first ~14 h and the area outside the reference; a physical slow-down
+    (hourly fuel moisture, suppression) is the v1 path, together with the Milas hold-out.
+  - Result (2026-12-14): see the reconstruction section of the validation note. The fire fills the mask by about
+    24 h, while the real fire grew until about day 3, so day 2+ cells burn early.
+  - Time warp (2026-12-14, `time_warp: viirs_area`): arrival times are stretched so the area growth follows the
+    VIIRS cumulative area. Signed arrival bias −13.2 h → −0.5 h; node failures now spread over 0–152 h. A per-cell
+    clamp to the VIIRS intervals is the next step if the remaining order errors matter.
 - Hold-out: Milas 2021, before any claim of predictive skill.
+  Model and metrics frozen in advance (2026-12-14): [`milas-holdout-plan.md`](milas-holdout-plan.md), tag
+  `v0.1-calibrated`.
 - Hand-over: `data/processed/data_fire_v0/` was written at commit `4ad983a` with the v0 settings (tree cover TU5,
   constant wind, reference-area cut at 63.1 h), which run about 3–4 times too slow on day 1. Regenerate it from a
-  clean commit once decisions 1 and 2 are made, and hand that version over instead. Runs now write
+  clean commit with the decided settings and hand that version over instead. Runs now write
   `data_fire_v0_<weather>/` with fire_id `MAR2021_v0_<weather>`; the old `data_fire_v0/` is stale.
 
 ## Out of scope for v0
@@ -226,8 +238,8 @@ for v0 itself; it is now phase 6.
 | 7 | `fire_trace` export (fire + matched random) | 3 | done: `fire_model/export.py` + `tests/test_export.py`; Marmaris v0 written by `run_fire_model.py` |
 | 8 | Validator option A or B agreed and implemented | 4 | done: option A, `--fire-only`, merged into `main` (PR #1) |
 | 9 | `run_fire_model.py` + CI job | 4 | done: one command writes and validates the dataset; CI validates a synthetic dataset |
-| 10 | Hand over `data_fire_v0_<weather>/` | 4 | waiting: decisions in row 13 and the weather mode, then regenerate from a clean commit (current files use v0 settings, see phase 6) |
+| 10 | Hand over `data_fire_v0_<run>/` | 4 | done: `data_fire_v0_hourly_refmask_warp/` (hourly wind, reference mask, time warp) from clean commit `5beae8a`, with `TESLIM.md`; sent to the network owner (confirmed 2026-12-15) |
 | 11 | v0 validation note (IoU, arrival error, ROS check) | 5 | done: `docs/fire-model-v0-validation.md` + `scripts/evaluate_fire_model.py`; hourly wind added |
 | 12 | Calibration sweep (wind adjustment factor × fuels) | 6 | first pass done: `scripts/calibrate_fire_model.py` + `tests/test_calibrate_fire_model.py`; best: hourly wind, tree cover SH5, window MAE 2.6 h (reproduced at `7da7a2f`) |
-| 13 | Decide tree-cover fuel and end rule | 6 | open (see phase 6) |
-| 14 | Hold-out run on Milas 2021 | 6 | not started |
+| 13 | Decide tree-cover fuel and end rule | 6 | done: fuel SH5, provisional (2026-12-07); end rule reference mask + 60 m, weather hourly (2026-12-14) |
+| 14 | Hold-out run on Milas 2021 | 6 | done: the calibration does not transfer: window MAE without k = 0 16.8 h against 4.3 h for the v0 baseline ([`fire-model-milas-holdout.md`](fire-model-milas-holdout.md), runs from `130fa99`) |

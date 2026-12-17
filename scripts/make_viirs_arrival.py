@@ -110,9 +110,10 @@ class Grid:
         return from_origin(self.origin_x, self.origin_y, self.cell, self.cell)
 
     @classmethod
-    def from_config(cls, path: Path) -> "Grid":
-        import yaml
-        g = yaml.safe_load(path.read_text(encoding="utf-8"))["grid"]
+    def from_config(cls, cfg: dict) -> "Grid":
+        g = cfg["grid"]
+        if not g:
+            raise SystemExit("grid is not set in the config")
         if g["crs"] != CRS:
             raise SystemExit(f"grid CRS {g['crs']} != {CRS}")
         return cls(float(g["origin_x"]), float(g["origin_y"]), float(g["cell_size_m"]),
@@ -181,9 +182,9 @@ def main() -> None:
     import rasterio
 
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--firms", type=Path, default=ROOT / "data/raw/firms")
-    ap.add_argument("--config", type=Path, default=ROOT / "config.yaml")
-    ap.add_argument("--out", type=Path, default=ROOT / "data/processed/viirs_arrival")
+    ap.add_argument("--config", type=Path, default=ROOT / "config.yaml", help="fire config (default: Marmaris)")
+    ap.add_argument("--firms", type=Path, help="default: <paths.raw>/firms")
+    ap.add_argument("--out", type=Path, help="default: <paths.processed>/viirs_arrival")
     ap.add_argument("--gap-min", type=float, default=60.0, help="max gap between acquisitions of one overpass")
     ap.add_argument("--hull-ratio", type=float, default=0.3, help="shapely concave_hull ratio (1 = convex)")
     ap.add_argument("--keep-low", action="store_true", help="also keep low-confidence detections")
@@ -197,8 +198,12 @@ def main() -> None:
                     help="keep the raw VIIRS masks (by default they are clipped to --reference: footprints and "
                          "hulls over-cover, and arrival intervals only mean something in cells that burned)")
     a = ap.parse_args()
-    import yaml
-    cfg = yaml.safe_load(a.config.read_text(encoding="utf-8"))
+    import sys
+    sys.path.insert(0, str(ROOT))
+    from fire_model.config import load_config, processed_dir, raw_dir
+    cfg = load_config(a.config)
+    a.firms = a.firms or raw_dir(cfg, "firms")
+    a.out = a.out or processed_dir(cfg, "viirs_arrival")
     if a.reference is None:
         a.reference = ROOT / cfg["reference"]["path"]
     if a.t0 is None:
@@ -215,7 +220,7 @@ def main() -> None:
         ref_geom = shapely.union_all(gpd.read_file(a.reference).to_crs(CRS).geometry.to_numpy())
         for op in ops:
             op.mask = shapely.intersection(op.mask, ref_geom)
-    grid = Grid.from_config(a.config)
+    grid = Grid.from_config(cfg)
     t_end = np.array([op.t_end.timestamp() for op in ops])
     first = first_overpass_index(ops, grid)
     lo, hi = interval_bounds(first, t_end)

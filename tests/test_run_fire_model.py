@@ -22,6 +22,14 @@ def test_constant_and_hourly_runs_get_distinct_fire_id_and_dataset():
     assert ds_c == rfm.ROOT / f"{ex['out']}_constant" and ds_h == rfm.ROOT / f"{ex['out']}_hourly"
 
 
+def test_variants_with_different_times_get_distinct_fire_id_and_dataset():
+    ex = {"fire_id": "F", "out": "data/processed/d"}
+    ids = {rfm.run_ids(ex, "hourly", None, er, w) for er in ("none", "reference_mask") for w in ("none", "viirs_area")}
+    assert len({fid for fid, _ in ids}) == 4 and len({ds for _, ds in ids}) == 4
+    assert rfm.run_ids(ex, "hourly", None, "reference_mask", "viirs_area") == (
+        "F_hourly_refmask_warp", rfm.ROOT / "data/processed/d_hourly_refmask_warp")
+
+
 def test_explicit_out_dir_is_used_as_given(tmp_path):
     fid, ds = rfm.run_ids({"fire_id": "F", "out": "unused"}, "hourly", tmp_path / "mine")
     assert ds == tmp_path / "mine" and fid == "F_hourly"
@@ -113,3 +121,103 @@ def test_config_has_an_event_id_for_split_grouping():
     ex = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))["fire_model"]["export"]
     # weather variants get different fire_ids but share the event, which decides the split
     assert ex["event_id"] and ex["fire_id"].startswith(ex["event_id"])
+
+
+# --------------------------------------------------------------------------- end rule
+def test_export_duration_run_end():
+    t = _arrival()                                                    # last arrival 1900 s
+    assert rfm.export_duration("run_end", None, None, t, 30.0, 7200.0) == 7200.0     # hourly: t_end
+    assert rfm.export_duration("run_end", None, None, t, 30.0, None) == 1900.0       # constant: fire stops
+    assert rfm.export_duration("run_end", None, None, np.full((2, 2), np.inf), 30.0, None) == 0.0
+
+
+def test_end_rule_of():
+    assert rfm.end_rule_of(None, {}) == ("none", 0.0)
+    fm = {"end_rule": "reference_mask", "mask_buffer_m": 60}
+    assert rfm.end_rule_of(None, fm) == ("reference_mask", 60.0)
+    assert rfm.end_rule_of("none", fm) == ("none", 60.0)              # --end-rule wins
+    with pytest.raises(SystemExit, match="end_rule must be one of"):
+        rfm.end_rule_of(None, {"end_rule": "time_cut"})
+    with pytest.raises(SystemExit, match="mask_buffer_m must be >= 0"):
+        rfm.end_rule_of(None, {"end_rule": "reference_mask", "mask_buffer_m": -30})
+
+
+def test_masked_run_keeps_the_unmasked_raster_name():
+    assert rfm.run_name("hourly", "none") == "hourly"
+    assert rfm.run_name("hourly", "reference_mask") == "hourly_refmask"
+    assert "reconstruction" in rfm.run_status("hourly", "reference_mask")
+
+
+def test_reference_mask_stops_the_fire_at_the_buffer():
+    from fire_model.rothermel import Moisture, load_fuel_models
+    from fire_model.spread import arrival_time, surface_fire_grid
+
+    codes = np.full((9, 30), "SH5", dtype="<U8")
+    ref = np.zeros(codes.shape, dtype=bool)
+    ref[3:6, 2:10] = True                                             # reference: columns 2-9
+    masked, allowed = rfm.apply_reference_mask(codes, ref, 60.0, 30.0)
+    assert allowed[4, :12].all() and not allowed[4, 12:].any()        # buffer: 2 cells
+    assert (masked[~allowed] == "NB").all() and (masked[allowed] == "SH5").all()
+    ros, dmax, lb = surface_fire_grid(masked, load_fuel_models(), Moisture.scott_burgan(1, 1), wind_m_s=2.0,
+                                      wind_from_deg=270.0, slope_deg=np.zeros(codes.shape),
+                                      aspect_deg=np.zeros(codes.shape))
+    t = arrival_time(ros, dmax, lb, 30.0, [(4, 4)], 2)
+    assert np.isfinite(t[allowed]).all() and not np.isfinite(t[~allowed]).any()
+    with pytest.raises(SystemExit, match="make_ref_raster"):
+        rfm.apply_reference_mask(codes, None, 60.0, 30.0)
+
+
+def test_config_hands_over_the_decided_run():
+    fm = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))["fire_model"]
+    assert fm["weather"] == "hourly" and fm["end_rule"] == "reference_mask"
+    assert fm["export"]["duration"] == "run_end"
+
+
+# --------------------------------------------------------------------------- time warp
+def test_time_warp_of_and_names():
+    assert rfm.time_warp_of(None, {}) == "none"
+    assert rfm.time_warp_of(None, {"time_warp": "viirs_area"}) == "viirs_area"
+    assert rfm.time_warp_of("none", {"time_warp": "viirs_area"}) == "none"
+    with pytest.raises(SystemExit, match="time_warp must be one of"):
+        rfm.time_warp_of(None, {"time_warp": "viirs_cells"})
+    assert rfm.run_name("hourly", "reference_mask", "viirs_area") == "hourly_refmask_warp"
+    assert rfm.run_name("hourly", "reference_mask") == "hourly_refmask"     # unwarped raster keeps its name
+    assert "VIIRS area growth" in rfm.run_status("hourly", "reference_mask", "viirs_area")
+
+
+def test_observed_growth_table(tmp_path):
+    p = tmp_path / "overpasses.csv"
+    p.write_text("k,t_end_utc,cum_cells_ha\n0,2021-07-29T11:10:00+00:00,600.0\n1,2021-07-30T10:10:00+00:00,6600.0\n",
+                 encoding="utf-8")
+    t, a = rfm.observed_growth_table({"ignition": {"t0_utc": "2021-07-29T10:10:00Z"}}, p)
+    assert t.tolist() == [3600.0, 86400.0] and a.tolist() == [600.0, 6600.0]
+    t_naive, _ = rfm.observed_growth_table({"ignition": {"t0_utc": "2021-07-29T10:10:00"}}, p)   # naive t0 = UTC
+    assert t_naive.tolist() == [3600.0, 86400.0]
+    with pytest.raises(SystemExit, match="make_viirs_arrival"):
+        rfm.observed_growth_table({"ignition": {"t0_utc": "2021-07-29T10:10:00Z"}}, tmp_path / "missing.csv")
+
+
+def test_config_warps_the_hand_over():
+    fm = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))["fire_model"]
+    assert fm["time_warp"] == "viirs_area"
+
+
+def test_quicklook_draws_cells_burned_after_72_h(tmp_path, monkeypatch):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    captured = {}
+    real = plt.Axes.imshow
+
+    def spy(self, X, *args, **kw):
+        captured["img"], captured["vmax"] = np.array(X), kw.get("vmax")
+        return real(self, X, *args, **kw)
+
+    monkeypatch.setattr(plt.Axes, "imshow", spy)
+    monkeypatch.setattr(rfm, "ROOT", tmp_path)
+    grid = rfm.Grid.from_config(yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8")))
+    t = np.full(grid.shape, np.inf)
+    t[0, :20] = np.linspace(0, 150 * 3600, 20)              # a warped run: cells burn until 150 h
+    rfm.quicklook(grid, t, (0, 0), None, None, None, tmp_path / "q.png", "test")
+    assert np.isfinite(captured["img"]).sum() == 20 and captured["vmax"] == pytest.approx(150)

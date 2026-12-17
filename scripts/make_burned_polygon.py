@@ -12,8 +12,11 @@ Steps:
      agricultural and phenological false positives far from the fire).
   5. Same clean-up as the İTÜ reference (main.py, "fill_lt1ha"): drop patches < 1 ha, fill holes < 1 ha.
 
+Paths default to the fire of --config (default config.yaml = Marmaris; e.g. configs/milas_2021.yaml).
+
 Usage:
   python scripts/make_burned_polygon.py
+  python scripts/make_burned_polygon.py --config configs/milas_2021.yaml
   python scripts/make_burned_polygon.py --threshold 0.15 --out data/processed/burned_area_t015
 """
 from __future__ import annotations
@@ -27,6 +30,8 @@ import shapely
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT))
+from fire_model.config import load_config, processed_dir, raw_dir  # noqa: E402
 CRS = "EPSG:32635"
 VALID_SCL = (2, 4, 5)   # dark area (burn scars), vegetation, bare soil; excludes water, cloud, shadow, no-data
 
@@ -75,14 +80,19 @@ def main() -> None:
     import make_viirs_arrival as va
 
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--s2", type=Path, default=ROOT / "data/raw/s2")
-    ap.add_argument("--firms", type=Path, default=ROOT / "data/raw/firms")
-    ap.add_argument("--out", type=Path, default=ROOT / "data/processed/burned_area")
+    ap.add_argument("--config", type=Path, default=ROOT / "config.yaml", help="fire config (default: Marmaris)")
+    ap.add_argument("--s2", type=Path, help="default: <paths.raw>/s2")
+    ap.add_argument("--firms", type=Path, help="default: <paths.raw>/firms")
+    ap.add_argument("--out", type=Path, help="default: <paths.processed>/burned_area")
     ap.add_argument("--threshold", type=float, default=0.1, help="offset-corrected dNBR threshold (Key & Benson low severity)")
     ap.add_argument("--far-m", type=float, default=3000.0, help="distance from VIIRS detections for the offset sample")
     ap.add_argument("--min-ha", type=float, default=1.0)
     ap.add_argument("--hole-ha", type=float, default=1.0)
     a = ap.parse_args()
+    cfg = load_config(a.config)
+    a.s2 = a.s2 or raw_dir(cfg, "s2")
+    a.firms = a.firms or raw_dir(cfg, "firms")
+    a.out = a.out or processed_dir(cfg, "burned_area")
 
     pre_p, post_p = (sorted(glob.glob(str(a.s2 / f"s2_{x}_*.tif"))) for x in ("pre", "post"))
     if not pre_p or not post_p:
@@ -125,8 +135,10 @@ def main() -> None:
     px_ha = abs(T.a * T.e) / 1e4
     print(f"dNBR > {a.threshold}: {burned.sum() * px_ha:.0f} ha; seeded by VIIRS: {kept.sum() * px_ha:.0f} ha; "
           f"polygon after clean-up: {geom.area / 1e4:.0f} ha, {len(geom.geoms)} part(s)")
-    for name, p in [("ITU", ROOT / "data/marmaris_2021.geojson"),
-                    ("EFFIS", ROOT / "data/raw/effis/effis_marmaris_2021.gpkg")]:
+    refs = [("EFFIS", raw_dir(cfg, "effis") / f"effis_{cfg['event']['name']}.gpkg")]
+    if cfg["event"]["id"] == "MAR2021":
+        refs.insert(0, ("ITU", ROOT / "data/marmaris_2021.geojson"))
+    for name, p in refs:
         if p.exists():
             r = shapely.union_all(gpd.read_file(p).to_crs(CRS).geometry.to_numpy())
             inter, uni = geom.intersection(r).area, geom.union(r).area

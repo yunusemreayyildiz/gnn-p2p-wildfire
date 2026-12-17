@@ -1,0 +1,70 @@
+# Milas 2021 (Milas-Karacahisar, Muğla): hold-out fire, see docs/milas-holdout-plan.md.
+# Overlay of config.yaml (fire_model/config.py): only what differs from Marmaris is set here. The fire-model
+# settings (fuel lookup, moisture, wind adjustment factor, stencil) come from the base and stay frozen
+# (tag v0.1-calibrated).
+base: ../config.yaml
+
+event:
+  id: MIL2021
+  name: milas_2021
+  effis_id: "51941"              # FIREDATE 2021-07-31 00:26, FINALDATE 08-08, 16,157 ha (literature: 15,791 ha in total)
+  # Literature: 31 July - 11 August 2021 (literature report); 1-8 August (Coskuner & Bilgili 2022).
+  # Windows are wide on purpose; t0 is derived from SEVIRI / VIIRS, not from these dates.
+  window: ["2021-07-30", "2021-08-14"]
+  # Only what t0 and ignition point C need (docs/milas-holdout-plan.md, section 3): first VIIRS detection
+  # 2021-07-31 23:16 UTC. Kept short after the LSA SAF IP ban; extend later if the FRP series is wanted.
+  seviri_window: ["2021-07-30", "2021-08-01"]
+  s2_windows:
+    pre: "2021-07-01T00:00:00Z/2021-07-30T23:59:59Z"
+    post: "2021-08-15T00:00:00Z/2021-09-30T23:59:59Z"
+  era5land_months: ["07", "08"]
+
+paths:
+  raw: data/raw/milas_2021
+  processed: data/processed/milas_2021
+
+# Filled from the Milas inputs (docs/milas-holdout-plan.md, section 3); null until then.
+grid:
+  # Own dNBR polygon bounds (558500, 4094180, 581080, 4108700) + 3 km (Marmaris: 2.7-3.1 km), snapped to 30 m.
+  crs: EPSG:32635
+  cell_size_m: 30
+  origin_x: 555500.0
+  origin_y: 4111710.0
+  nrows: 685
+  ncols: 953
+reference:
+  source: "own Sentinel-2 L2A dNBR > 0.1, 20 m (make_burned_polygon.py)"
+  path: data/processed/milas_2021/burned_area/s2_burned_2021.gpkg
+ignition:
+  # Fixed by the rule of docs/milas-holdout-plan.md, section 3, before any Milas model run (2026-12-15).
+  # Last SEVIRI scan without fire: slot 12:45, scanned 12:55 UTC (no fire in the 148 slots since 2021-07-30 00:00).
+  # First SEVIRI detection: scan 13:10 UTC, 3 pixels, 373 MW. First VIIRS detection 23:16 UTC (no Milas detection
+  # in the daytime overpass of 31 July). t0 rests on SEVIRI alone; the ListProduct has no cloud mask.
+  t0_utc: "2021-07-31T12:55:00Z"
+  status: provisional
+  uncertainty: "at most 15 min later (13:10 UTC); earlier only if the 12:55 scan missed a small or cloud-covered fire"
+  point:
+    # Point C (main): the first-overpass VIIRS detection (k = 0, 23:16-00:56 UTC, 420 nominal/high detections)
+    # nearest to the centre of the highest-FRP pixel of the first SEVIRI scan (37.11 N 27.71 E, 179 MW, ~15 km2);
+    # 1,217 m from it, the northern end of the cluster. WorldCover: shrubland; 116 m outside the dNBR polygon.
+    # Sensitivity points A and B: configs/milas_2021_A.yaml, configs/milas_2021_B.yaml.
+    rule: C
+    x: 562720.0                  # EPSG:32635 (grid.crs)
+    y: 4106149.0
+    lon: 27.7058
+    lat: 37.0996
+    status: provisional
+    uncertainty_m: 4000          # SEVIRI pixel size; A lies 1.3 km away, B 6.2 km
+
+fire_model:
+  # Predictive mode (docs/milas-holdout-plan.md, section 2): never use the Milas observation in the run.
+  end_rule: none
+  time_warp: none
+  dem: [data/raw/milas_2021/dem/Copernicus_DSM_COG_10_N36_00_E027_00_DEM.tif, data/raw/milas_2021/dem/Copernicus_DSM_COG_10_N37_00_E027_00_DEM.tif]
+  land_cover: data/raw/milas_2021/worldcover/worldcover_2020_v100_N36E027_aoi.tif
+  wind_source: data/processed/milas_2021/era5land/ignition_point.csv
+  output: data/processed/milas_2021/fire_model
+  export:
+    out: data/processed/milas_2021/data_fire_v0
+    fire_id: MIL2021_v0
+    event_id: MIL2021

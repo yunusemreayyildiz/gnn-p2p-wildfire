@@ -4,7 +4,8 @@
   Terrain          Copernicus DEM GLO-30 tiles -> elevation (bilinear), slope and aspect (Horn 1981)
   Fuel             ESA WorldCover 2020 (10 m) -> majority class per 30 m cell -> Scott & Burgan code via a
                    lookup table (fire_model/fuel_lookup_worldcover.csv). Codes not in fuel_models.yaml
-                   (e.g. NB) do not burn.
+                   (e.g. NB) do not burn. buffer_mask grows a cell mask by a distance, e.g. the reference
+                   burned area for the reconstruction end rule (scripts/run_fire_model.py).
   Wind             ERA5-Land 10 m wind at the ignition point and time (data/processed/era5land/
                    ignition_point.csv from make_era5land_weather.py), u/v interpolated linearly in time;
                    midflame wind = wind adjustment factor * 10 m wind.
@@ -109,6 +110,24 @@ def map_fuel(classes: np.ndarray, lookup: dict[int, str], default: str = "NB") -
     out = np.full(classes.shape, default, dtype="<U8")
     for k, code in lookup.items():
         out[classes == k] = code
+    return out
+
+
+def buffer_mask(mask: np.ndarray, buffer_m: float, cell_size_m: float) -> np.ndarray:
+    """`mask` grown by `buffer_m`: a cell is in the result if its centre lies within buffer_m of the centre of a
+    cell in `mask` (disc dilation). buffer_m = 0 returns a copy; buffer_m < 0 is an error."""
+    if not buffer_m >= 0:
+        raise ValueError(f"buffer_m must be >= 0, got {buffer_m}")
+    mask = np.asarray(mask, dtype=bool)
+    r = int(np.floor(buffer_m / cell_size_m))
+    out = mask.copy()
+    nr, nc = mask.shape
+    for di in range(-r, r + 1):
+        for dj in range(-r, r + 1):
+            if (di == 0 and dj == 0) or (di * di + dj * dj) * cell_size_m ** 2 > buffer_m ** 2:
+                continue
+            src = mask[max(0, -di):nr - max(0, di), max(0, -dj):nc - max(0, dj)]
+            out[max(0, di):nr - max(0, -di), max(0, dj):nc - max(0, -dj)] |= src
     return out
 
 
