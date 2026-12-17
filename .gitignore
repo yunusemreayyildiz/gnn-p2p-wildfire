@@ -14,6 +14,9 @@ __pycache__/
 #claude code (personal settings and agents)
 .claude/
 
+# reports
+reports/*
+
 # OMNeT++ build artifacts, generated message code, and run outputs
 simulation/FinalProjectFlora/FinalProjectFlora
 simulation/FinalProjectFlora/.oppbuildspec
@@ -26,5 +29,3 @@ simulation/FinalProjectFlora/**/*_m.h
 simulation/FinalProjectFlora/**/*.o
 simulation/FinalProjectFlora/**/*.d
 simulation/FinalProjectFlora/**/.qtenvrc
-# reports
-reports/*
