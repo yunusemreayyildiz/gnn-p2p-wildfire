@@ -16,3 +16,9 @@ __pycache__/
 
 # reports
 reports/*
+
+# Python virtual environment
+.venv/
+
+# regenerable toy dataset (python -m ml.toy_simulator --output-dir generated/toy_multiverse)
+generated/toy_multiverse/
