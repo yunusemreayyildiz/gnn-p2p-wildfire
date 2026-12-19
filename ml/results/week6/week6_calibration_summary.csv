@@ -1,0 +1,97 @@
+model,kalibrasyon,oran,strateji,esik,esik_min,esik_max,maliyet,azalma,recall,precision,alarm
+"zamansiz (A, 13)",ham skor,1,dogrulamada secilen esik,0.79,0.515,0.92,0.0559,0.4017,0.5943,0.7693,0.0723
+"zamansiz (A, 13)",ham skor,1,1/(1+oran) kurali,0.5,0.5,0.5,0.0654,0.2783,0.7346,0.6276,0.1078
+"zamansiz (A, 13)",ham skor,1,sabit 0.5,0.5,0.5,0.5,0.0654,0.2783,0.7346,0.6276,0.1078
+"zamansiz (A, 13)",ham skor,1,oracle (test'te en iyi),0.872,0.815,0.935,0.0535,0.4278,0.551,0.8181,0.0642
+"zamansiz (A, 13)",ham skor,5,dogrulamada secilen esik,0.397,0.205,0.715,0.1569,0.6702,0.7761,0.6079,0.1181
+"zamansiz (A, 13)",ham skor,5,1/(1+oran) kurali,0.1667,0.1667,0.1667,0.1582,0.6607,0.8353,0.507,0.1516
+"zamansiz (A, 13)",ham skor,5,sabit 0.5,0.5,0.5,0.5,0.1691,0.6434,0.7346,0.6276,0.1078
+"zamansiz (A, 13)",ham skor,5,oracle (test'te en iyi),0.269,0.075,0.73,0.1473,0.6878,0.8247,0.5556,0.1419
+"zamansiz (A, 13)",ham skor,10,dogrulamada secilen esik,0.083,0.015,0.225,0.2422,0.6901,0.887,0.406,0.2071
+"zamansiz (A, 13)",ham skor,10,1/(1+oran) kurali,0.0909,0.0909,0.0909,0.2326,0.7108,0.8653,0.4568,0.1749
+"zamansiz (A, 13)",ham skor,10,sabit 0.5,0.5,0.5,0.5,0.2988,0.6311,0.7346,0.6276,0.1078
+"zamansiz (A, 13)",ham skor,10,oracle (test'te en iyi),0.115,0.01,0.255,0.2119,0.7362,0.8954,0.4315,0.2028
+"zamansiz (A, 13)",ham skor,20,dogrulamada secilen esik,0.052,0.015,0.12,0.3507,0.6089,0.8993,0.3825,0.2218
+"zamansiz (A, 13)",ham skor,20,1/(1+oran) kurali,0.0476,0.0476,0.0476,0.3501,0.6092,0.8907,0.4039,0.2041
+"zamansiz (A, 13)",ham skor,20,sabit 0.5,0.5,0.5,0.5,0.558,0.377,0.7346,0.6276,0.1078
+"zamansiz (A, 13)",ham skor,20,oracle (test'te en iyi),0.037,0.005,0.09,0.2932,0.6736,0.9296,0.3552,0.2492
+"zamansiz (A, 13)",Platt,1,dogrulamada secilen esik,0.527,0.4,0.63,0.0556,0.4076,0.5776,0.7925,0.0695
+"zamansiz (A, 13)",Platt,1,1/(1+oran) kurali,0.5,0.5,0.5,0.0561,0.3992,0.5894,0.7647,0.0713
+"zamansiz (A, 13)",Platt,1,sabit 0.5,0.5,0.5,0.5,0.0561,0.3992,0.5894,0.7647,0.0713
+"zamansiz (A, 13)",Platt,1,oracle (test'te en iyi),0.566,0.41,0.655,0.0534,0.4286,0.5509,0.819,0.0642
+"zamansiz (A, 13)",Platt,5,dogrulamada secilen esik,0.235,0.215,0.25,0.1569,0.6696,0.7769,0.6043,0.1188
+"zamansiz (A, 13)",Platt,5,1/(1+oran) kurali,0.1667,0.1667,0.1667,0.1548,0.669,0.8161,0.5409,0.1391
+"zamansiz (A, 13)",Platt,5,sabit 0.5,0.5,0.5,0.5,0.2143,0.5513,0.5894,0.7647,0.0713
+"zamansiz (A, 13)",Platt,5,oracle (test'te en iyi),0.18,0.085,0.26,0.1475,0.6872,0.8216,0.5594,0.1397
+"zamansiz (A, 13)",Platt,10,dogrulamada secilen esik,0.077,0.05,0.095,0.2405,0.6941,0.8798,0.4183,0.2002
+"zamansiz (A, 13)",Platt,10,1/(1+oran) kurali,0.0909,0.0909,0.0909,0.2322,0.7095,0.8699,0.4446,0.1817
+"zamansiz (A, 13)",Platt,10,sabit 0.5,0.5,0.5,0.5,0.412,0.489,0.5894,0.7647,0.0713
+"zamansiz (A, 13)",Platt,10,oracle (test'te en iyi),0.095,0.025,0.215,0.2105,0.7377,0.8939,0.4359,0.1993
+"zamansiz (A, 13)",Platt,20,dogrulamada secilen esik,0.045,0.025,0.095,0.3668,0.5911,0.9114,0.3434,0.2641
+"zamansiz (A, 13)",Platt,20,1/(1+oran) kurali,0.0476,0.0476,0.0476,0.3329,0.6295,0.9112,0.3593,0.2396
+"zamansiz (A, 13)",Platt,20,sabit 0.5,0.5,0.5,0.5,0.8074,0.0987,0.5894,0.7647,0.0713
+"zamansiz (A, 13)",Platt,20,oracle (test'te en iyi),0.055,0.02,0.125,0.2907,0.6765,0.9288,0.3599,0.2447
+"zamansiz (A, 13)",isotonic,1,dogrulamada secilen esik,0.599,0.515,0.645,0.0556,0.4076,0.5768,0.7931,0.0693
+"zamansiz (A, 13)",isotonic,1,1/(1+oran) kurali,0.5,0.5,0.5,0.0561,0.4013,0.6002,0.7636,0.0738
+"zamansiz (A, 13)",isotonic,1,sabit 0.5,0.5,0.5,0.5,0.0561,0.4013,0.6002,0.7636,0.0738
+"zamansiz (A, 13)",isotonic,1,oracle (test'te en iyi),0.587,0.3,0.775,0.0546,0.4156,0.5426,0.8157,0.065
+"zamansiz (A, 13)",isotonic,5,dogrulamada secilen esik,0.243,0.205,0.29,0.1568,0.6704,0.7761,0.6083,0.118
+"zamansiz (A, 13)",isotonic,5,1/(1+oran) kurali,0.1667,0.1667,0.1667,0.1566,0.6706,0.7788,0.604,0.1196
+"zamansiz (A, 13)",isotonic,5,sabit 0.5,0.5,0.5,0.5,0.2093,0.5604,0.6002,0.7636,0.0738
+"zamansiz (A, 13)",isotonic,5,oracle (test'te en iyi),0.197,0.065,0.29,0.1518,0.6785,0.8102,0.5613,0.1373
+"zamansiz (A, 13)",isotonic,10,dogrulamada secilen esik,0.094,0.09,0.1,0.2424,0.6904,0.8862,0.4067,0.2062
+"zamansiz (A, 13)",isotonic,10,1/(1+oran) kurali,0.0909,0.0909,0.0909,0.2423,0.6906,0.8862,0.4068,0.2061
+"zamansiz (A, 13)",isotonic,10,sabit 0.5,0.5,0.5,0.5,0.4008,0.5003,0.6002,0.7636,0.0738
+"zamansiz (A, 13)",isotonic,10,oracle (test'te en iyi),0.083,0.045,0.115,0.2172,0.7294,0.9024,0.4062,0.2107
+"zamansiz (A, 13)",isotonic,20,dogrulamada secilen esik,0.055,0.045,0.07,0.3328,0.63,0.9307,0.3151,0.2822
+"zamansiz (A, 13)",isotonic,20,1/(1+oran) kurali,0.0476,0.0476,0.0476,0.3329,0.6299,0.9307,0.3151,0.2823
+"zamansiz (A, 13)",isotonic,20,sabit 0.5,0.5,0.5,0.5,0.7838,0.1252,0.6002,0.7636,0.0738
+"zamansiz (A, 13)",isotonic,20,oracle (test'te en iyi),0.072,0.025,0.11,0.2973,0.6691,0.9275,0.3585,0.2496
+"zamanli (E, ham t-1,t-2)",ham skor,1,dogrulamada secilen esik,0.769,0.58,0.91,0.029,0.6963,0.7524,0.9319,0.0747
+"zamanli (E, ham t-1,t-2)",ham skor,1,1/(1+oran) kurali,0.5,0.5,0.5,0.0294,0.6879,0.8014,0.88,0.0838
+"zamanli (E, ham t-1,t-2)",ham skor,1,sabit 0.5,0.5,0.5,0.5,0.0294,0.6879,0.8014,0.88,0.0838
+"zamanli (E, ham t-1,t-2)",ham skor,1,oracle (test'te en iyi),0.714,0.59,0.905,0.0268,0.7201,0.7781,0.9321,0.0775
+"zamanli (E, ham t-1,t-2)",ham skor,5,dogrulamada secilen esik,0.345,0.1,0.595,0.1071,0.7821,0.8174,0.8321,0.0908
+"zamanli (E, ham t-1,t-2)",ham skor,5,1/(1+oran) kurali,0.1667,0.1667,0.1667,0.1039,0.7848,0.8418,0.7561,0.1028
+"zamanli (E, ham t-1,t-2)",ham skor,5,sabit 0.5,0.5,0.5,0.5,0.1091,0.7787,0.8014,0.88,0.0838
+"zamanli (E, ham t-1,t-2)",ham skor,5,oracle (test'te en iyi),0.197,0.015,0.56,0.0964,0.8014,0.861,0.7534,0.1091
+"zamanli (E, ham t-1,t-2)",ham skor,10,dogrulamada secilen esik,0.067,0.01,0.23,0.1631,0.7971,0.8896,0.6115,0.136
+"zamanli (E, ham t-1,t-2)",ham skor,10,1/(1+oran) kurali,0.0909,0.0909,0.0909,0.177,0.7826,0.8577,0.6961,0.1144
+"zamanli (E, ham t-1,t-2)",ham skor,10,sabit 0.5,0.5,0.5,0.5,0.2087,0.7461,0.8014,0.88,0.0838
+"zamanli (E, ham t-1,t-2)",ham skor,10,oracle (test'te en iyi),0.084,0.01,0.23,0.1534,0.8106,0.8952,0.6301,0.1387
+"zamanli (E, ham t-1,t-2)",ham skor,20,dogrulamada secilen esik,0.033,0.005,0.115,0.2693,0.6993,0.9053,0.5285,0.1599
+"zamanli (E, ham t-1,t-2)",ham skor,20,1/(1+oran) kurali,0.0476,0.0476,0.0476,0.304,0.6601,0.872,0.6289,0.1289
+"zamanli (E, ham t-1,t-2)",ham skor,20,sabit 0.5,0.5,0.5,0.5,0.4079,0.5434,0.8014,0.88,0.0838
+"zamanli (E, ham t-1,t-2)",ham skor,20,oracle (test'te en iyi),0.021,0.005,0.075,0.2431,0.7288,0.9182,0.508,0.169
+"zamanli (E, ham t-1,t-2)",Platt,1,dogrulamada secilen esik,0.533,0.35,0.66,0.0294,0.6937,0.7509,0.9311,0.0745
+"zamanli (E, ham t-1,t-2)",Platt,1,1/(1+oran) kurali,0.5,0.5,0.5,0.0282,0.7086,0.7697,0.9285,0.0767
+"zamanli (E, ham t-1,t-2)",Platt,1,sabit 0.5,0.5,0.5,0.5,0.0282,0.7086,0.7697,0.9285,0.0767
+"zamanli (E, ham t-1,t-2)",Platt,1,oracle (test'te en iyi),0.525,0.39,0.585,0.0269,0.7193,0.7753,0.9344,0.077
+"zamanli (E, ham t-1,t-2)",Platt,5,dogrulamada secilen esik,0.338,0.22,0.57,0.1118,0.7757,0.8083,0.8452,0.0877
+"zamanli (E, ham t-1,t-2)",Platt,5,1/(1+oran) kurali,0.1667,0.1667,0.1667,0.1041,0.7822,0.8501,0.7272,0.1087
+"zamanli (E, ham t-1,t-2)",Platt,5,sabit 0.5,0.5,0.5,0.5,0.1198,0.7575,0.7697,0.9285,0.0767
+"zamanli (E, ham t-1,t-2)",Platt,5,oracle (test'te en iyi),0.193,0.075,0.28,0.0967,0.8009,0.8582,0.7612,0.1076
+"zamanli (E, ham t-1,t-2)",Platt,10,dogrulamada secilen esik,0.098,0.055,0.22,0.1735,0.7803,0.8934,0.5995,0.1483
+"zamanli (E, ham t-1,t-2)",Platt,10,1/(1+oran) kurali,0.0909,0.0909,0.0909,0.1666,0.7928,0.887,0.6142,0.1342
+"zamanli (E, ham t-1,t-2)",Platt,10,sabit 0.5,0.5,0.5,0.5,0.2344,0.7139,0.7697,0.9285,0.0767
+"zamanli (E, ham t-1,t-2)",Platt,10,oracle (test'te en iyi),0.11,0.03,0.25,0.1528,0.8113,0.8962,0.6289,0.1392
+"zamanli (E, ham t-1,t-2)",Platt,20,dogrulamada secilen esik,0.043,0.025,0.06,0.2606,0.7099,0.9207,0.4613,0.1902
+"zamanli (E, ham t-1,t-2)",Platt,20,1/(1+oran) kurali,0.0476,0.0476,0.0476,0.2679,0.701,0.9143,0.4892,0.1766
+"zamanli (E, ham t-1,t-2)",Platt,20,sabit 0.5,0.5,0.5,0.5,0.4634,0.4813,0.7697,0.9285,0.0767
+"zamanli (E, ham t-1,t-2)",Platt,20,oracle (test'te en iyi),0.047,0.015,0.07,0.2372,0.7354,0.9282,0.4765,0.1832
+"zamanli (E, ham t-1,t-2)",isotonic,1,dogrulamada secilen esik,0.688,0.525,0.855,0.0291,0.6954,0.7515,0.9319,0.0746
+"zamanli (E, ham t-1,t-2)",isotonic,1,1/(1+oran) kurali,0.5,0.5,0.5,0.0293,0.6939,0.7584,0.9237,0.0759
+"zamanli (E, ham t-1,t-2)",isotonic,1,sabit 0.5,0.5,0.5,0.5,0.0293,0.6939,0.7584,0.9237,0.0759
+"zamanli (E, ham t-1,t-2)",isotonic,1,oracle (test'te en iyi),0.419,0.185,0.525,0.0273,0.7146,0.7851,0.9189,0.0791
+"zamanli (E, ham t-1,t-2)",isotonic,5,dogrulamada secilen esik,0.23,0.17,0.375,0.107,0.7823,0.8207,0.8241,0.0918
+"zamanli (E, ham t-1,t-2)",isotonic,5,1/(1+oran) kurali,0.1667,0.1667,0.1667,0.1054,0.7858,0.8284,0.8086,0.0947
+"zamanli (E, ham t-1,t-2)",isotonic,5,sabit 0.5,0.5,0.5,0.5,0.1247,0.7455,0.7584,0.9237,0.0759
+"zamanli (E, ham t-1,t-2)",isotonic,5,oracle (test'te en iyi),0.182,0.1,0.3,0.1003,0.7941,0.8565,0.7433,0.1113
+"zamanli (E, ham t-1,t-2)",isotonic,10,dogrulamada secilen esik,0.101,0.09,0.125,0.1742,0.7777,0.8998,0.5624,0.1542
+"zamanli (E, ham t-1,t-2)",isotonic,10,1/(1+oran) kurali,0.0909,0.0909,0.0909,0.1742,0.7777,0.8998,0.5624,0.1542
+"zamanli (E, ham t-1,t-2)",isotonic,10,sabit 0.5,0.5,0.5,0.5,0.2439,0.7001,0.7584,0.9237,0.0759
+"zamanli (E, ham t-1,t-2)",isotonic,10,oracle (test'te en iyi),0.113,0.045,0.17,0.1543,0.8092,0.8986,0.6131,0.1439
+"zamanli (E, ham t-1,t-2)",isotonic,20,dogrulamada secilen esik,0.067,0.05,0.095,0.2723,0.6962,0.9123,0.4892,0.1789
+"zamanli (E, ham t-1,t-2)",isotonic,20,1/(1+oran) kurali,0.0476,0.0476,0.0476,0.2701,0.6987,0.9162,0.4757,0.1826
+"zamanli (E, ham t-1,t-2)",isotonic,20,sabit 0.5,0.5,0.5,0.5,0.4823,0.4604,0.7584,0.9237,0.0759
+"zamanli (E, ham t-1,t-2)",isotonic,20,oracle (test'te en iyi),0.071,0.025,0.105,0.2391,0.7334,0.9176,0.5259,0.1738

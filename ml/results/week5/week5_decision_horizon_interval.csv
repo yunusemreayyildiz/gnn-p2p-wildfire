@@ -1,0 +1,17 @@
+horizon_s,ornekleme_s,model,egitim,pr_auc,pr_auc_std,pozitif_orani,lift
+60.0,10.0,A zamansiz (13),tam ornekleme,0.7565,0.0214,0.0936,8.0865
+60.0,20.0,A zamansiz (13),"tam ornekleme (10 s), ayni satirlarda olculdu",0.7597,0.0279,0.0936,8.1207
+60.0,30.0,A zamansiz (13),"tam ornekleme (10 s), ayni satirlarda olculdu",0.7332,0.0477,0.0936,7.8374
+60.0,10.0,"E ham t-1,t-2",tam ornekleme,0.8995,0.0262,0.0936,9.6144
+60.0,20.0,"E ham t-1,t-2","tam ornekleme (10 s), ayni satirlarda olculdu",0.9043,0.0203,0.0936,9.666
+60.0,30.0,"E ham t-1,t-2","tam ornekleme (10 s), ayni satirlarda olculdu",0.9025,0.0309,0.0936,9.6473
+60.0,20.0,A zamansiz (13),seyreltilmis veriyle egitildi (20 s),0.7522,0.0223,0.0972,7.7374
+60.0,20.0,"E ham t-1,t-2",seyreltilmis veriyle egitildi (20 s),0.8668,0.0317,0.0972,8.9158
+60.0,30.0,A zamansiz (13),seyreltilmis veriyle egitildi (30 s),0.7093,0.0381,0.1025,6.9175
+60.0,30.0,"E ham t-1,t-2",seyreltilmis veriyle egitildi (30 s),0.8379,0.037,0.1025,8.172
+120.0,10.0,A zamansiz (13),tam ornekleme,0.4961,0.0755,0.1834,2.7052
+120.0,20.0,A zamansiz (13),"tam ornekleme (10 s), ayni satirlarda olculdu",0.5037,0.0866,0.1834,2.7468
+120.0,30.0,A zamansiz (13),"tam ornekleme (10 s), ayni satirlarda olculdu",0.5012,0.0673,0.1834,2.7335
+120.0,10.0,"E ham t-1,t-2",tam ornekleme,0.5885,0.0757,0.1834,3.2093
+120.0,20.0,"E ham t-1,t-2","tam ornekleme (10 s), ayni satirlarda olculdu",0.6027,0.081,0.1834,3.2868
+120.0,30.0,"E ham t-1,t-2","tam ornekleme (10 s), ayni satirlarda olculdu",0.5973,0.0868,0.1834,3.2575

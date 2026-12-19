@@ -1,0 +1,226 @@
+model,kosul,rep,fold,mod,pr_auc
+A zamansiz,indep p=0.3,0,0,temiz,0.19791034429932244
+A zamansiz,burst p=0.3 L=3,0,0,temiz,0.18035657273497002
+A zamansiz,region p=0.3 L=3,0,0,temiz,0.17475560595296438
+A zamansiz,indep p=0.3,0,0,aug_bagimsiz,0.5594981208272717
+A zamansiz,burst p=0.3 L=3,0,0,aug_bagimsiz,0.5519277072835109
+A zamansiz,region p=0.3 L=3,0,0,aug_bagimsiz,0.5463735457407625
+A zamansiz,indep p=0.3,0,0,aug_kumeli,0.5720613534994173
+A zamansiz,burst p=0.3 L=3,0,0,aug_kumeli,0.5752851840286459
+A zamansiz,region p=0.3 L=3,0,0,aug_kumeli,0.5399136188316669
+A zamansiz,indep p=0.3,0,0,esles,0.5463193046935034
+A zamansiz,burst p=0.3 L=3,0,0,esles,0.5809565340662965
+A zamansiz,region p=0.3 L=3,0,0,esles,0.5373844409253004
+A zamansiz,indep p=0.3,0,0,esles_x6,0.563185610062846
+A zamansiz,burst p=0.3 L=3,0,0,esles_x6,0.579323087893589
+A zamansiz,region p=0.3 L=3,0,0,esles_x6,0.5384075583447558
+B d1+d2,indep p=0.3,0,0,temiz,0.4906201970546143
+B d1+d2,burst p=0.3 L=3,0,0,temiz,0.5519078262296159
+B d1+d2,region p=0.3 L=3,0,0,temiz,0.5257583869346872
+B d1+d2,indep p=0.3,0,0,aug_bagimsiz,0.6086071615531593
+B d1+d2,burst p=0.3 L=3,0,0,aug_bagimsiz,0.622153812489856
+B d1+d2,region p=0.3 L=3,0,0,aug_bagimsiz,0.6128455778863744
+B d1+d2,indep p=0.3,0,0,aug_kumeli,0.6047409936935989
+B d1+d2,burst p=0.3 L=3,0,0,aug_kumeli,0.6109007294436807
+B d1+d2,region p=0.3 L=3,0,0,aug_kumeli,0.6029531001930759
+B d1+d2,indep p=0.3,0,0,esles,0.6031770962728961
+B d1+d2,burst p=0.3 L=3,0,0,esles,0.6097847756201158
+B d1+d2,region p=0.3 L=3,0,0,esles,0.6006825844952852
+B d1+d2,indep p=0.3,0,0,esles_x6,0.607819335050741
+B d1+d2,burst p=0.3 L=3,0,0,esles_x6,0.6192816442461991
+B d1+d2,region p=0.3 L=3,0,0,esles_x6,0.6170265539797426
+"E ham t-1,t-2",indep p=0.3,0,0,temiz,0.6337965656322543
+"E ham t-1,t-2",burst p=0.3 L=3,0,0,temiz,0.6567638051224327
+"E ham t-1,t-2",region p=0.3 L=3,0,0,temiz,0.614571413063434
+"E ham t-1,t-2",indep p=0.3,0,0,aug_bagimsiz,0.7913779201497649
+"E ham t-1,t-2",burst p=0.3 L=3,0,0,aug_bagimsiz,0.7440287634182391
+"E ham t-1,t-2",region p=0.3 L=3,0,0,aug_bagimsiz,0.7227012897668406
+"E ham t-1,t-2",indep p=0.3,0,0,aug_kumeli,0.7871256428085601
+"E ham t-1,t-2",burst p=0.3 L=3,0,0,aug_kumeli,0.7205355571851232
+"E ham t-1,t-2",region p=0.3 L=3,0,0,aug_kumeli,0.6993243680431886
+"E ham t-1,t-2",indep p=0.3,0,0,esles,0.7786893240066637
+"E ham t-1,t-2",burst p=0.3 L=3,0,0,esles,0.7223984758250414
+"E ham t-1,t-2",region p=0.3 L=3,0,0,esles,0.6843300843727963
+"E ham t-1,t-2",indep p=0.3,0,0,esles_x6,0.8070498594535465
+"E ham t-1,t-2",burst p=0.3 L=3,0,0,esles_x6,0.7260148760977696
+"E ham t-1,t-2",region p=0.3 L=3,0,0,esles_x6,0.709362868963911
+A zamansiz,indep p=0.3,0,1,temiz,0.11937627287714807
+A zamansiz,burst p=0.3 L=3,0,1,temiz,0.1274715777133981
+A zamansiz,region p=0.3 L=3,0,1,temiz,0.11422401406050794
+A zamansiz,indep p=0.3,0,1,aug_bagimsiz,0.5176071903719229
+A zamansiz,burst p=0.3 L=3,0,1,aug_bagimsiz,0.5098948216883472
+A zamansiz,region p=0.3 L=3,0,1,aug_bagimsiz,0.5343351744778857
+A zamansiz,indep p=0.3,0,1,aug_kumeli,0.5448818689241909
+A zamansiz,burst p=0.3 L=3,0,1,aug_kumeli,0.5458336855775624
+A zamansiz,region p=0.3 L=3,0,1,aug_kumeli,0.57288790988058
+A zamansiz,indep p=0.3,0,1,esles,0.5188676663793781
+A zamansiz,burst p=0.3 L=3,0,1,esles,0.5259657968108813
+A zamansiz,region p=0.3 L=3,0,1,esles,0.5435812488154067
+A zamansiz,indep p=0.3,0,1,esles_x6,0.542793270808878
+A zamansiz,burst p=0.3 L=3,0,1,esles_x6,0.543183748355085
+A zamansiz,region p=0.3 L=3,0,1,esles_x6,0.5743104711902169
+B d1+d2,indep p=0.3,0,1,temiz,0.30505888372322887
+B d1+d2,burst p=0.3 L=3,0,1,temiz,0.4836477356543667
+B d1+d2,region p=0.3 L=3,0,1,temiz,0.49585087971202557
+B d1+d2,indep p=0.3,0,1,aug_bagimsiz,0.6249996964018347
+B d1+d2,burst p=0.3 L=3,0,1,aug_bagimsiz,0.6525656268727082
+B d1+d2,region p=0.3 L=3,0,1,aug_bagimsiz,0.6718971065712263
+B d1+d2,indep p=0.3,0,1,aug_kumeli,0.6337583491842538
+B d1+d2,burst p=0.3 L=3,0,1,aug_kumeli,0.6588485830337406
+B d1+d2,region p=0.3 L=3,0,1,aug_kumeli,0.6725101598541492
+B d1+d2,indep p=0.3,0,1,esles,0.6149524254885602
+B d1+d2,burst p=0.3 L=3,0,1,esles,0.6627025805296143
+B d1+d2,region p=0.3 L=3,0,1,esles,0.6620303513275894
+B d1+d2,indep p=0.3,0,1,esles_x6,0.6417358011120936
+B d1+d2,burst p=0.3 L=3,0,1,esles_x6,0.6615933468409031
+B d1+d2,region p=0.3 L=3,0,1,esles_x6,0.6826686068739608
+"E ham t-1,t-2",indep p=0.3,0,1,temiz,0.6578388024777183
+"E ham t-1,t-2",burst p=0.3 L=3,0,1,temiz,0.6910222043741795
+"E ham t-1,t-2",region p=0.3 L=3,0,1,temiz,0.7161535649011606
+"E ham t-1,t-2",indep p=0.3,0,1,aug_bagimsiz,0.8345892043551587
+"E ham t-1,t-2",burst p=0.3 L=3,0,1,aug_bagimsiz,0.7769762967070145
+"E ham t-1,t-2",region p=0.3 L=3,0,1,aug_bagimsiz,0.7741222375241874
+"E ham t-1,t-2",indep p=0.3,0,1,aug_kumeli,0.8457086163287918
+"E ham t-1,t-2",burst p=0.3 L=3,0,1,aug_kumeli,0.7853220925798743
+"E ham t-1,t-2",region p=0.3 L=3,0,1,aug_kumeli,0.7862168006267896
+"E ham t-1,t-2",indep p=0.3,0,1,esles,0.8365466218088702
+"E ham t-1,t-2",burst p=0.3 L=3,0,1,esles,0.7828506171260086
+"E ham t-1,t-2",region p=0.3 L=3,0,1,esles,0.7882655517327325
+"E ham t-1,t-2",indep p=0.3,0,1,esles_x6,0.8502539936055985
+"E ham t-1,t-2",burst p=0.3 L=3,0,1,esles_x6,0.7838184435773657
+"E ham t-1,t-2",region p=0.3 L=3,0,1,esles_x6,0.7854356260139744
+A zamansiz,indep p=0.3,0,2,temiz,0.2843113547460879
+A zamansiz,burst p=0.3 L=3,0,2,temiz,0.2710532290828485
+A zamansiz,region p=0.3 L=3,0,2,temiz,0.25321419049799354
+A zamansiz,indep p=0.3,0,2,aug_bagimsiz,0.48551251442152377
+A zamansiz,burst p=0.3 L=3,0,2,aug_bagimsiz,0.4643045716564253
+A zamansiz,region p=0.3 L=3,0,2,aug_bagimsiz,0.42896762763528984
+A zamansiz,indep p=0.3,0,2,aug_kumeli,0.4868593572021619
+A zamansiz,burst p=0.3 L=3,0,2,aug_kumeli,0.46326634219972157
+A zamansiz,region p=0.3 L=3,0,2,aug_kumeli,0.4456544467152461
+A zamansiz,indep p=0.3,0,2,esles,0.4807659713424174
+A zamansiz,burst p=0.3 L=3,0,2,esles,0.4653543504422162
+A zamansiz,region p=0.3 L=3,0,2,esles,0.4496225467135801
+A zamansiz,indep p=0.3,0,2,esles_x6,0.48053753185615206
+A zamansiz,burst p=0.3 L=3,0,2,esles_x6,0.4645397867534378
+A zamansiz,region p=0.3 L=3,0,2,esles_x6,0.4227026152520749
+B d1+d2,indep p=0.3,0,2,temiz,0.4355470641606417
+B d1+d2,burst p=0.3 L=3,0,2,temiz,0.42755445214294435
+B d1+d2,region p=0.3 L=3,0,2,temiz,0.4461965620347051
+B d1+d2,indep p=0.3,0,2,aug_bagimsiz,0.5750965875124368
+B d1+d2,burst p=0.3 L=3,0,2,aug_bagimsiz,0.5081292731108601
+B d1+d2,region p=0.3 L=3,0,2,aug_bagimsiz,0.5177095166182459
+B d1+d2,indep p=0.3,0,2,aug_kumeli,0.5565126715803379
+B d1+d2,burst p=0.3 L=3,0,2,aug_kumeli,0.5184685517649258
+B d1+d2,region p=0.3 L=3,0,2,aug_kumeli,0.5317906151785284
+B d1+d2,indep p=0.3,0,2,esles,0.5491067147571985
+B d1+d2,burst p=0.3 L=3,0,2,esles,0.4988397275775778
+B d1+d2,region p=0.3 L=3,0,2,esles,0.5214662708611696
+B d1+d2,indep p=0.3,0,2,esles_x6,0.5883539952660191
+B d1+d2,burst p=0.3 L=3,0,2,esles_x6,0.5307920087316705
+B d1+d2,region p=0.3 L=3,0,2,esles_x6,0.5311080043043023
+"E ham t-1,t-2",indep p=0.3,0,2,temiz,0.7229332196092128
+"E ham t-1,t-2",burst p=0.3 L=3,0,2,temiz,0.6664211902701912
+"E ham t-1,t-2",region p=0.3 L=3,0,2,temiz,0.6650271048905261
+"E ham t-1,t-2",indep p=0.3,0,2,aug_bagimsiz,0.791801047807156
+"E ham t-1,t-2",burst p=0.3 L=3,0,2,aug_bagimsiz,0.6966098322879998
+"E ham t-1,t-2",region p=0.3 L=3,0,2,aug_bagimsiz,0.7060897132699498
+"E ham t-1,t-2",indep p=0.3,0,2,aug_kumeli,0.7923055690731806
+"E ham t-1,t-2",burst p=0.3 L=3,0,2,aug_kumeli,0.6714822942469988
+"E ham t-1,t-2",region p=0.3 L=3,0,2,aug_kumeli,0.6839803998956342
+"E ham t-1,t-2",indep p=0.3,0,2,esles,0.7885092626816983
+"E ham t-1,t-2",burst p=0.3 L=3,0,2,esles,0.6427337319095386
+"E ham t-1,t-2",region p=0.3 L=3,0,2,esles,0.6902501647623561
+"E ham t-1,t-2",indep p=0.3,0,2,esles_x6,0.7957234265461929
+"E ham t-1,t-2",burst p=0.3 L=3,0,2,esles_x6,0.6750870170602622
+"E ham t-1,t-2",region p=0.3 L=3,0,2,esles_x6,0.7066729565513009
+A zamansiz,indep p=0.3,0,3,temiz,0.35031626612455796
+A zamansiz,burst p=0.3 L=3,0,3,temiz,0.34706331595848106
+A zamansiz,region p=0.3 L=3,0,3,temiz,0.3977751231520134
+A zamansiz,indep p=0.3,0,3,aug_bagimsiz,0.4771840545639563
+A zamansiz,burst p=0.3 L=3,0,3,aug_bagimsiz,0.4887274521313523
+A zamansiz,region p=0.3 L=3,0,3,aug_bagimsiz,0.5397534402042927
+A zamansiz,indep p=0.3,0,3,aug_kumeli,0.49347564855686055
+A zamansiz,burst p=0.3 L=3,0,3,aug_kumeli,0.5077960778049335
+A zamansiz,region p=0.3 L=3,0,3,aug_kumeli,0.5698906854902684
+A zamansiz,indep p=0.3,0,3,esles,0.47710235260709494
+A zamansiz,burst p=0.3 L=3,0,3,esles,0.4974676806717813
+A zamansiz,region p=0.3 L=3,0,3,esles,0.5755958127026813
+A zamansiz,indep p=0.3,0,3,esles_x6,0.4893768389286455
+A zamansiz,burst p=0.3 L=3,0,3,esles_x6,0.5059436637641913
+A zamansiz,region p=0.3 L=3,0,3,esles_x6,0.5706914054757436
+B d1+d2,indep p=0.3,0,3,temiz,0.44651999517481283
+B d1+d2,burst p=0.3 L=3,0,3,temiz,0.515481963983595
+B d1+d2,region p=0.3 L=3,0,3,temiz,0.6182291662152991
+B d1+d2,indep p=0.3,0,3,aug_bagimsiz,0.5600634313426222
+B d1+d2,burst p=0.3 L=3,0,3,aug_bagimsiz,0.5741513121042793
+B d1+d2,region p=0.3 L=3,0,3,aug_bagimsiz,0.6530884770974763
+B d1+d2,indep p=0.3,0,3,aug_kumeli,0.5590814407789986
+B d1+d2,burst p=0.3 L=3,0,3,aug_kumeli,0.5758521649009508
+B d1+d2,region p=0.3 L=3,0,3,aug_kumeli,0.6585591664965509
+B d1+d2,indep p=0.3,0,3,esles,0.5586631207827581
+B d1+d2,burst p=0.3 L=3,0,3,esles,0.563327767403822
+B d1+d2,region p=0.3 L=3,0,3,esles,0.6387492627219635
+B d1+d2,indep p=0.3,0,3,esles_x6,0.5539115111724465
+B d1+d2,burst p=0.3 L=3,0,3,esles_x6,0.5679537539773701
+B d1+d2,region p=0.3 L=3,0,3,esles_x6,0.6443408226118461
+"E ham t-1,t-2",indep p=0.3,0,3,temiz,0.694299663072063
+"E ham t-1,t-2",burst p=0.3 L=3,0,3,temiz,0.6792908911562903
+"E ham t-1,t-2",region p=0.3 L=3,0,3,temiz,0.7474740257794826
+"E ham t-1,t-2",indep p=0.3,0,3,aug_bagimsiz,0.768097273179453
+"E ham t-1,t-2",burst p=0.3 L=3,0,3,aug_bagimsiz,0.7097600178481183
+"E ham t-1,t-2",region p=0.3 L=3,0,3,aug_bagimsiz,0.7576278832412905
+"E ham t-1,t-2",indep p=0.3,0,3,aug_kumeli,0.7695825998589357
+"E ham t-1,t-2",burst p=0.3 L=3,0,3,aug_kumeli,0.7078727252528592
+"E ham t-1,t-2",region p=0.3 L=3,0,3,aug_kumeli,0.7425922134176047
+"E ham t-1,t-2",indep p=0.3,0,3,esles,0.7671703955119324
+"E ham t-1,t-2",burst p=0.3 L=3,0,3,esles,0.6925325758086126
+"E ham t-1,t-2",region p=0.3 L=3,0,3,esles,0.7343390250220443
+"E ham t-1,t-2",indep p=0.3,0,3,esles_x6,0.7735207329522588
+"E ham t-1,t-2",burst p=0.3 L=3,0,3,esles_x6,0.6984971697024326
+"E ham t-1,t-2",region p=0.3 L=3,0,3,esles_x6,0.7405652704345979
+A zamansiz,indep p=0.3,0,4,temiz,0.156836281932531
+A zamansiz,burst p=0.3 L=3,0,4,temiz,0.13966276346483938
+A zamansiz,region p=0.3 L=3,0,4,temiz,0.14513854313993185
+A zamansiz,indep p=0.3,0,4,aug_bagimsiz,0.5503867448165461
+A zamansiz,burst p=0.3 L=3,0,4,aug_bagimsiz,0.5959833772102481
+A zamansiz,region p=0.3 L=3,0,4,aug_bagimsiz,0.5373343012329449
+A zamansiz,indep p=0.3,0,4,aug_kumeli,0.5800885557265953
+A zamansiz,burst p=0.3 L=3,0,4,aug_kumeli,0.6179185299035851
+A zamansiz,region p=0.3 L=3,0,4,aug_kumeli,0.5372957605100152
+A zamansiz,indep p=0.3,0,4,esles,0.5269278026286608
+A zamansiz,burst p=0.3 L=3,0,4,esles,0.6174650287201876
+A zamansiz,region p=0.3 L=3,0,4,esles,0.5195532066393411
+A zamansiz,indep p=0.3,0,4,esles_x6,0.5751618444309431
+A zamansiz,burst p=0.3 L=3,0,4,esles_x6,0.6042759034031605
+A zamansiz,region p=0.3 L=3,0,4,esles_x6,0.5366791539584397
+B d1+d2,indep p=0.3,0,4,temiz,0.4774308068359795
+B d1+d2,burst p=0.3 L=3,0,4,temiz,0.5948163875491952
+B d1+d2,region p=0.3 L=3,0,4,temiz,0.48263575239832707
+B d1+d2,indep p=0.3,0,4,aug_bagimsiz,0.6732287424829733
+B d1+d2,burst p=0.3 L=3,0,4,aug_bagimsiz,0.7057827252218184
+B d1+d2,region p=0.3 L=3,0,4,aug_bagimsiz,0.638434136367767
+B d1+d2,indep p=0.3,0,4,aug_kumeli,0.6714284272578193
+B d1+d2,burst p=0.3 L=3,0,4,aug_kumeli,0.7171681417323338
+B d1+d2,region p=0.3 L=3,0,4,aug_kumeli,0.6384327612016034
+B d1+d2,indep p=0.3,0,4,esles,0.6596344887345424
+B d1+d2,burst p=0.3 L=3,0,4,esles,0.6832106403361597
+B d1+d2,region p=0.3 L=3,0,4,esles,0.607466891523817
+B d1+d2,indep p=0.3,0,4,esles_x6,0.6843557754738023
+B d1+d2,burst p=0.3 L=3,0,4,esles_x6,0.7169047774702385
+B d1+d2,region p=0.3 L=3,0,4,esles_x6,0.6227545143589744
+"E ham t-1,t-2",indep p=0.3,0,4,temiz,0.7396669862298962
+"E ham t-1,t-2",burst p=0.3 L=3,0,4,temiz,0.7318180880193019
+"E ham t-1,t-2",region p=0.3 L=3,0,4,temiz,0.6700460221141313
+"E ham t-1,t-2",indep p=0.3,0,4,aug_bagimsiz,0.8517669312002661
+"E ham t-1,t-2",burst p=0.3 L=3,0,4,aug_bagimsiz,0.8281792488693086
+"E ham t-1,t-2",region p=0.3 L=3,0,4,aug_bagimsiz,0.778901174316808
+"E ham t-1,t-2",indep p=0.3,0,4,aug_kumeli,0.8457207156749861
+"E ham t-1,t-2",burst p=0.3 L=3,0,4,aug_kumeli,0.8201494200383133
+"E ham t-1,t-2",region p=0.3 L=3,0,4,aug_kumeli,0.7687407199492168
+"E ham t-1,t-2",indep p=0.3,0,4,esles,0.8412137914333551
+"E ham t-1,t-2",burst p=0.3 L=3,0,4,esles,0.8162384557271201
+"E ham t-1,t-2",region p=0.3 L=3,0,4,esles,0.7369862830746684
+"E ham t-1,t-2",indep p=0.3,0,4,esles_x6,0.8544040440509377
+"E ham t-1,t-2",burst p=0.3 L=3,0,4,esles_x6,0.8182256844701782
+"E ham t-1,t-2",region p=0.3 L=3,0,4,esles_x6,0.7672408800660636

@@ -1,0 +1,33 @@
+model,karsilastirma,oran,ort_fark,A_daha_ucuz_tur,goreli_%
+"zamansiz (A, 13)",Platt + 1/(1+oran)  -  ham + dogrulamada esik,1,0.0002,1/5,0.3328
+"zamansiz (A, 13)",Platt + 1/(1+oran)  -  ham + dogrulamada esik,5,-0.002,3/5,-1.2906
+"zamansiz (A, 13)",Platt + 1/(1+oran)  -  ham + dogrulamada esik,10,-0.01,2/5,-4.1444
+"zamansiz (A, 13)",Platt + 1/(1+oran)  -  ham + dogrulamada esik,20,-0.0178,2/5,-5.078
+"zamansiz (A, 13)",isotonic + 1/(1+oran)  -  ham + dogrulamada esik,1,0.0002,2/5,0.3465
+"zamansiz (A, 13)",isotonic + 1/(1+oran)  -  ham + dogrulamada esik,5,-0.0003,2/5,-0.1904
+"zamansiz (A, 13)",isotonic + 1/(1+oran)  -  ham + dogrulamada esik,10,0.0001,2/5,0.0338
+"zamansiz (A, 13)",isotonic + 1/(1+oran)  -  ham + dogrulamada esik,20,-0.0179,1/5,-5.0978
+"zamansiz (A, 13)",Platt + 1/(1+oran)  -  ham + 1/(1+oran),1,-0.0093,5/5,-14.2135
+"zamansiz (A, 13)",Platt + 1/(1+oran)  -  ham + 1/(1+oran),5,-0.0033,2/5,-2.1039
+"zamansiz (A, 13)",Platt + 1/(1+oran)  -  ham + 1/(1+oran),10,-0.0005,3/5,-0.2114
+"zamansiz (A, 13)",Platt + 1/(1+oran)  -  ham + 1/(1+oran),20,-0.0171,3/5,-4.8985
+"zamansiz (A, 13)",Platt + 1/(1+oran)  -  oracle,1,0.0027,0/5,5.0164
+"zamansiz (A, 13)",Platt + 1/(1+oran)  -  oracle,5,0.0074,0/5,5.0001
+"zamansiz (A, 13)",Platt + 1/(1+oran)  -  oracle,10,0.0217,0/5,10.3044
+"zamansiz (A, 13)",Platt + 1/(1+oran)  -  oracle,20,0.0422,0/5,14.521
+"zamanli (E, ham t-1,t-2)",Platt + 1/(1+oran)  -  ham + dogrulamada esik,1,-0.0008,4/5,-2.8592
+"zamanli (E, ham t-1,t-2)",Platt + 1/(1+oran)  -  ham + dogrulamada esik,5,-0.0031,3/5,-2.8569
+"zamanli (E, ham t-1,t-2)",Platt + 1/(1+oran)  -  ham + dogrulamada esik,10,0.0035,2/5,2.1526
+"zamanli (E, ham t-1,t-2)",Platt + 1/(1+oran)  -  ham + dogrulamada esik,20,-0.0014,3/5,-0.508
+"zamanli (E, ham t-1,t-2)",isotonic + 1/(1+oran)  -  ham + dogrulamada esik,1,0.0003,1/5,1.0027
+"zamanli (E, ham t-1,t-2)",isotonic + 1/(1+oran)  -  ham + dogrulamada esik,5,-0.0017,2/5,-1.6074
+"zamanli (E, ham t-1,t-2)",isotonic + 1/(1+oran)  -  ham + dogrulamada esik,10,0.0111,0/5,6.8197
+"zamanli (E, ham t-1,t-2)",isotonic + 1/(1+oran)  -  ham + dogrulamada esik,20,0.0008,3/5,0.2862
+"zamanli (E, ham t-1,t-2)",Platt + 1/(1+oran)  -  ham + 1/(1+oran),1,-0.0012,3/5,-4.0133
+"zamanli (E, ham t-1,t-2)",Platt + 1/(1+oran)  -  ham + 1/(1+oran),5,0.0002,3/5,0.2194
+"zamanli (E, ham t-1,t-2)",Platt + 1/(1+oran)  -  ham + 1/(1+oran),10,-0.0104,3/5,-5.869
+"zamanli (E, ham t-1,t-2)",Platt + 1/(1+oran)  -  ham + 1/(1+oran),20,-0.0361,4/5,-11.8716
+"zamanli (E, ham t-1,t-2)",Platt + 1/(1+oran)  -  oracle,1,0.0013,0/5,4.7214
+"zamanli (E, ham t-1,t-2)",Platt + 1/(1+oran)  -  oracle,5,0.0073,0/5,7.5978
+"zamanli (E, ham t-1,t-2)",Platt + 1/(1+oran)  -  oracle,10,0.0138,0/5,9.0116
+"zamanli (E, ham t-1,t-2)",Platt + 1/(1+oran)  -  oracle,20,0.0307,1/5,12.9541

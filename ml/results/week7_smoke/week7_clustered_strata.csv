@@ -1,0 +1,181 @@
+model,kosul,mod,strata,satir,pozitif,pr_auc
+A zamansiz,indep p=0.3,temiz,simdi dolu,7416.0,676.0,0.7442
+A zamansiz,indep p=0.3,temiz,"simdi kayip, t-1 ve t-2 dolu",1418.0,141.0,0.1154
+A zamansiz,indep p=0.3,temiz,"simdi kayip, t-1 dolu, t-2 eksik",723.0,64.0,0.0961
+A zamansiz,indep p=0.3,temiz,"simdi kayip, t-1 eksik",993.0,106.0,0.1292
+A zamansiz,burst p=0.3 L=3,temiz,simdi dolu,7373.0,694.0,0.7449
+A zamansiz,burst p=0.3 L=3,temiz,"simdi kayip, t-1 ve t-2 dolu",838.0,82.0,0.1001
+A zamansiz,burst p=0.3 L=3,temiz,"simdi kayip, t-1 dolu, t-2 eksik",178.0,15.0,0.1013
+A zamansiz,burst p=0.3 L=3,temiz,"simdi kayip, t-1 eksik",2161.0,196.0,0.1018
+A zamansiz,region p=0.3 L=3,temiz,simdi dolu,7348.0,681.0,0.7442
+A zamansiz,region p=0.3 L=3,temiz,"simdi kayip, t-1 ve t-2 dolu",708.0,75.0,0.1168
+A zamansiz,region p=0.3 L=3,temiz,"simdi kayip, t-1 dolu, t-2 eksik",170.0,15.0,0.1144
+A zamansiz,region p=0.3 L=3,temiz,"simdi kayip, t-1 eksik",2324.0,216.0,0.101
+A zamansiz,indep p=0.3,aug_bagimsiz,simdi dolu,7416.0,676.0,0.7123
+A zamansiz,indep p=0.3,aug_bagimsiz,"simdi kayip, t-1 ve t-2 dolu",1418.0,141.0,0.1124
+A zamansiz,indep p=0.3,aug_bagimsiz,"simdi kayip, t-1 dolu, t-2 eksik",723.0,64.0,0.0959
+A zamansiz,indep p=0.3,aug_bagimsiz,"simdi kayip, t-1 eksik",993.0,106.0,0.1273
+A zamansiz,burst p=0.3 L=3,aug_bagimsiz,simdi dolu,7373.0,694.0,0.7116
+A zamansiz,burst p=0.3 L=3,aug_bagimsiz,"simdi kayip, t-1 ve t-2 dolu",838.0,82.0,0.0987
+A zamansiz,burst p=0.3 L=3,aug_bagimsiz,"simdi kayip, t-1 dolu, t-2 eksik",178.0,15.0,0.1117
+A zamansiz,burst p=0.3 L=3,aug_bagimsiz,"simdi kayip, t-1 eksik",2161.0,196.0,0.1045
+A zamansiz,region p=0.3 L=3,aug_bagimsiz,simdi dolu,7348.0,681.0,0.7092
+A zamansiz,region p=0.3 L=3,aug_bagimsiz,"simdi kayip, t-1 ve t-2 dolu",708.0,75.0,0.1087
+A zamansiz,region p=0.3 L=3,aug_bagimsiz,"simdi kayip, t-1 dolu, t-2 eksik",170.0,15.0,0.098
+A zamansiz,region p=0.3 L=3,aug_bagimsiz,"simdi kayip, t-1 eksik",2324.0,216.0,0.0987
+A zamansiz,indep p=0.3,aug_kumeli,simdi dolu,7416.0,676.0,0.7507
+A zamansiz,indep p=0.3,aug_kumeli,"simdi kayip, t-1 ve t-2 dolu",1418.0,141.0,0.1085
+A zamansiz,indep p=0.3,aug_kumeli,"simdi kayip, t-1 dolu, t-2 eksik",723.0,64.0,0.0958
+A zamansiz,indep p=0.3,aug_kumeli,"simdi kayip, t-1 eksik",993.0,106.0,0.1272
+A zamansiz,burst p=0.3 L=3,aug_kumeli,simdi dolu,7373.0,694.0,0.7537
+A zamansiz,burst p=0.3 L=3,aug_kumeli,"simdi kayip, t-1 ve t-2 dolu",838.0,82.0,0.0997
+A zamansiz,burst p=0.3 L=3,aug_kumeli,"simdi kayip, t-1 dolu, t-2 eksik",178.0,15.0,0.1076
+A zamansiz,burst p=0.3 L=3,aug_kumeli,"simdi kayip, t-1 eksik",2161.0,196.0,0.1061
+A zamansiz,region p=0.3 L=3,aug_kumeli,simdi dolu,7348.0,681.0,0.7457
+A zamansiz,region p=0.3 L=3,aug_kumeli,"simdi kayip, t-1 ve t-2 dolu",708.0,75.0,0.104
+A zamansiz,region p=0.3 L=3,aug_kumeli,"simdi kayip, t-1 dolu, t-2 eksik",170.0,15.0,0.0866
+A zamansiz,region p=0.3 L=3,aug_kumeli,"simdi kayip, t-1 eksik",2324.0,216.0,0.0986
+A zamansiz,indep p=0.3,esles,simdi dolu,7416.0,676.0,0.7299
+A zamansiz,indep p=0.3,esles,"simdi kayip, t-1 ve t-2 dolu",1418.0,141.0,0.1106
+A zamansiz,indep p=0.3,esles,"simdi kayip, t-1 dolu, t-2 eksik",723.0,64.0,0.0882
+A zamansiz,indep p=0.3,esles,"simdi kayip, t-1 eksik",993.0,106.0,0.1047
+A zamansiz,burst p=0.3 L=3,esles,simdi dolu,7373.0,694.0,0.7484
+A zamansiz,burst p=0.3 L=3,esles,"simdi kayip, t-1 ve t-2 dolu",838.0,82.0,0.101
+A zamansiz,burst p=0.3 L=3,esles,"simdi kayip, t-1 dolu, t-2 eksik",178.0,15.0,0.0945
+A zamansiz,burst p=0.3 L=3,esles,"simdi kayip, t-1 eksik",2161.0,196.0,0.0866
+A zamansiz,region p=0.3 L=3,esles,simdi dolu,7348.0,681.0,0.7455
+A zamansiz,region p=0.3 L=3,esles,"simdi kayip, t-1 ve t-2 dolu",708.0,75.0,0.1226
+A zamansiz,region p=0.3 L=3,esles,"simdi kayip, t-1 dolu, t-2 eksik",170.0,15.0,0.118
+A zamansiz,region p=0.3 L=3,esles,"simdi kayip, t-1 eksik",2324.0,216.0,0.1066
+A zamansiz,indep p=0.3,esles_x6,simdi dolu,7416.0,676.0,0.7464
+A zamansiz,indep p=0.3,esles_x6,"simdi kayip, t-1 ve t-2 dolu",1418.0,141.0,0.1124
+A zamansiz,indep p=0.3,esles_x6,"simdi kayip, t-1 dolu, t-2 eksik",723.0,64.0,0.0959
+A zamansiz,indep p=0.3,esles_x6,"simdi kayip, t-1 eksik",993.0,106.0,0.1273
+A zamansiz,burst p=0.3 L=3,esles_x6,simdi dolu,7373.0,694.0,0.7525
+A zamansiz,burst p=0.3 L=3,esles_x6,"simdi kayip, t-1 ve t-2 dolu",838.0,82.0,0.1136
+A zamansiz,burst p=0.3 L=3,esles_x6,"simdi kayip, t-1 dolu, t-2 eksik",178.0,15.0,0.1263
+A zamansiz,burst p=0.3 L=3,esles_x6,"simdi kayip, t-1 eksik",2161.0,196.0,0.104
+A zamansiz,region p=0.3 L=3,esles_x6,simdi dolu,7348.0,681.0,0.7388
+A zamansiz,region p=0.3 L=3,esles_x6,"simdi kayip, t-1 ve t-2 dolu",708.0,75.0,0.1245
+A zamansiz,region p=0.3 L=3,esles_x6,"simdi kayip, t-1 dolu, t-2 eksik",170.0,15.0,0.1349
+A zamansiz,region p=0.3 L=3,esles_x6,"simdi kayip, t-1 eksik",2324.0,216.0,0.0923
+B d1+d2,indep p=0.3,temiz,simdi dolu,7416.0,676.0,0.763
+B d1+d2,indep p=0.3,temiz,"simdi kayip, t-1 ve t-2 dolu",1418.0,141.0,0.0908
+B d1+d2,indep p=0.3,temiz,"simdi kayip, t-1 dolu, t-2 eksik",723.0,64.0,0.0763
+B d1+d2,indep p=0.3,temiz,"simdi kayip, t-1 eksik",993.0,106.0,0.0871
+B d1+d2,burst p=0.3 L=3,temiz,simdi dolu,7373.0,694.0,0.8148
+B d1+d2,burst p=0.3 L=3,temiz,"simdi kayip, t-1 ve t-2 dolu",838.0,82.0,0.083
+B d1+d2,burst p=0.3 L=3,temiz,"simdi kayip, t-1 dolu, t-2 eksik",178.0,15.0,0.0961
+B d1+d2,burst p=0.3 L=3,temiz,"simdi kayip, t-1 eksik",2161.0,196.0,0.08
+B d1+d2,region p=0.3 L=3,temiz,simdi dolu,7348.0,681.0,0.8222
+B d1+d2,region p=0.3 L=3,temiz,"simdi kayip, t-1 ve t-2 dolu",708.0,75.0,0.0995
+B d1+d2,region p=0.3 L=3,temiz,"simdi kayip, t-1 dolu, t-2 eksik",170.0,15.0,0.0975
+B d1+d2,region p=0.3 L=3,temiz,"simdi kayip, t-1 eksik",2324.0,216.0,0.0793
+B d1+d2,indep p=0.3,aug_bagimsiz,simdi dolu,7416.0,676.0,0.84
+B d1+d2,indep p=0.3,aug_bagimsiz,"simdi kayip, t-1 ve t-2 dolu",1418.0,141.0,0.1124
+B d1+d2,indep p=0.3,aug_bagimsiz,"simdi kayip, t-1 dolu, t-2 eksik",723.0,64.0,0.0959
+B d1+d2,indep p=0.3,aug_bagimsiz,"simdi kayip, t-1 eksik",993.0,106.0,0.1273
+B d1+d2,burst p=0.3 L=3,aug_bagimsiz,simdi dolu,7373.0,694.0,0.8528
+B d1+d2,burst p=0.3 L=3,aug_bagimsiz,"simdi kayip, t-1 ve t-2 dolu",838.0,82.0,0.0987
+B d1+d2,burst p=0.3 L=3,aug_bagimsiz,"simdi kayip, t-1 dolu, t-2 eksik",178.0,15.0,0.1117
+B d1+d2,burst p=0.3 L=3,aug_bagimsiz,"simdi kayip, t-1 eksik",2161.0,196.0,0.1045
+B d1+d2,region p=0.3 L=3,aug_bagimsiz,simdi dolu,7348.0,681.0,0.861
+B d1+d2,region p=0.3 L=3,aug_bagimsiz,"simdi kayip, t-1 ve t-2 dolu",708.0,75.0,0.1087
+B d1+d2,region p=0.3 L=3,aug_bagimsiz,"simdi kayip, t-1 dolu, t-2 eksik",170.0,15.0,0.098
+B d1+d2,region p=0.3 L=3,aug_bagimsiz,"simdi kayip, t-1 eksik",2324.0,216.0,0.0987
+B d1+d2,indep p=0.3,aug_kumeli,simdi dolu,7416.0,676.0,0.847
+B d1+d2,indep p=0.3,aug_kumeli,"simdi kayip, t-1 ve t-2 dolu",1418.0,141.0,0.1085
+B d1+d2,indep p=0.3,aug_kumeli,"simdi kayip, t-1 dolu, t-2 eksik",723.0,64.0,0.0958
+B d1+d2,indep p=0.3,aug_kumeli,"simdi kayip, t-1 eksik",993.0,106.0,0.1272
+B d1+d2,burst p=0.3 L=3,aug_kumeli,simdi dolu,7373.0,694.0,0.8601
+B d1+d2,burst p=0.3 L=3,aug_kumeli,"simdi kayip, t-1 ve t-2 dolu",838.0,82.0,0.0997
+B d1+d2,burst p=0.3 L=3,aug_kumeli,"simdi kayip, t-1 dolu, t-2 eksik",178.0,15.0,0.1076
+B d1+d2,burst p=0.3 L=3,aug_kumeli,"simdi kayip, t-1 eksik",2161.0,196.0,0.1061
+B d1+d2,region p=0.3 L=3,aug_kumeli,simdi dolu,7348.0,681.0,0.8669
+B d1+d2,region p=0.3 L=3,aug_kumeli,"simdi kayip, t-1 ve t-2 dolu",708.0,75.0,0.104
+B d1+d2,region p=0.3 L=3,aug_kumeli,"simdi kayip, t-1 dolu, t-2 eksik",170.0,15.0,0.0866
+B d1+d2,region p=0.3 L=3,aug_kumeli,"simdi kayip, t-1 eksik",2324.0,216.0,0.0986
+B d1+d2,indep p=0.3,esles,simdi dolu,7416.0,676.0,0.838
+B d1+d2,indep p=0.3,esles,"simdi kayip, t-1 ve t-2 dolu",1418.0,141.0,0.1106
+B d1+d2,indep p=0.3,esles,"simdi kayip, t-1 dolu, t-2 eksik",723.0,64.0,0.0882
+B d1+d2,indep p=0.3,esles,"simdi kayip, t-1 eksik",993.0,106.0,0.1047
+B d1+d2,burst p=0.3 L=3,esles,simdi dolu,7373.0,694.0,0.8429
+B d1+d2,burst p=0.3 L=3,esles,"simdi kayip, t-1 ve t-2 dolu",838.0,82.0,0.101
+B d1+d2,burst p=0.3 L=3,esles,"simdi kayip, t-1 dolu, t-2 eksik",178.0,15.0,0.0945
+B d1+d2,burst p=0.3 L=3,esles,"simdi kayip, t-1 eksik",2161.0,196.0,0.0866
+B d1+d2,region p=0.3 L=3,esles,simdi dolu,7348.0,681.0,0.8577
+B d1+d2,region p=0.3 L=3,esles,"simdi kayip, t-1 ve t-2 dolu",708.0,75.0,0.1226
+B d1+d2,region p=0.3 L=3,esles,"simdi kayip, t-1 dolu, t-2 eksik",170.0,15.0,0.118
+B d1+d2,region p=0.3 L=3,esles,"simdi kayip, t-1 eksik",2324.0,216.0,0.1066
+B d1+d2,indep p=0.3,esles_x6,simdi dolu,7416.0,676.0,0.8459
+B d1+d2,indep p=0.3,esles_x6,"simdi kayip, t-1 ve t-2 dolu",1418.0,141.0,0.1124
+B d1+d2,indep p=0.3,esles_x6,"simdi kayip, t-1 dolu, t-2 eksik",723.0,64.0,0.0959
+B d1+d2,indep p=0.3,esles_x6,"simdi kayip, t-1 eksik",993.0,106.0,0.1273
+B d1+d2,burst p=0.3 L=3,esles_x6,simdi dolu,7373.0,694.0,0.8582
+B d1+d2,burst p=0.3 L=3,esles_x6,"simdi kayip, t-1 ve t-2 dolu",838.0,82.0,0.1136
+B d1+d2,burst p=0.3 L=3,esles_x6,"simdi kayip, t-1 dolu, t-2 eksik",178.0,15.0,0.1263
+B d1+d2,burst p=0.3 L=3,esles_x6,"simdi kayip, t-1 eksik",2161.0,196.0,0.104
+B d1+d2,region p=0.3 L=3,esles_x6,simdi dolu,7348.0,681.0,0.863
+B d1+d2,region p=0.3 L=3,esles_x6,"simdi kayip, t-1 ve t-2 dolu",708.0,75.0,0.1245
+B d1+d2,region p=0.3 L=3,esles_x6,"simdi kayip, t-1 dolu, t-2 eksik",170.0,15.0,0.1349
+B d1+d2,region p=0.3 L=3,esles_x6,"simdi kayip, t-1 eksik",2324.0,216.0,0.0923
+"E ham t-1,t-2",indep p=0.3,temiz,simdi dolu,7416.0,676.0,0.8075
+"E ham t-1,t-2",indep p=0.3,temiz,"simdi kayip, t-1 ve t-2 dolu",1418.0,141.0,0.7135
+"E ham t-1,t-2",indep p=0.3,temiz,"simdi kayip, t-1 dolu, t-2 eksik",723.0,64.0,0.5286
+"E ham t-1,t-2",indep p=0.3,temiz,"simdi kayip, t-1 eksik",993.0,106.0,0.2413
+"E ham t-1,t-2",burst p=0.3 L=3,temiz,simdi dolu,7373.0,694.0,0.8373
+"E ham t-1,t-2",burst p=0.3 L=3,temiz,"simdi kayip, t-1 ve t-2 dolu",838.0,82.0,0.7063
+"E ham t-1,t-2",burst p=0.3 L=3,temiz,"simdi kayip, t-1 dolu, t-2 eksik",178.0,15.0,0.4619
+"E ham t-1,t-2",burst p=0.3 L=3,temiz,"simdi kayip, t-1 eksik",2161.0,196.0,0.1372
+"E ham t-1,t-2",region p=0.3 L=3,temiz,simdi dolu,7348.0,681.0,0.8437
+"E ham t-1,t-2",region p=0.3 L=3,temiz,"simdi kayip, t-1 ve t-2 dolu",708.0,75.0,0.6934
+"E ham t-1,t-2",region p=0.3 L=3,temiz,"simdi kayip, t-1 dolu, t-2 eksik",170.0,15.0,0.6286
+"E ham t-1,t-2",region p=0.3 L=3,temiz,"simdi kayip, t-1 eksik",2324.0,216.0,0.1826
+"E ham t-1,t-2",indep p=0.3,aug_bagimsiz,simdi dolu,7416.0,676.0,0.8598
+"E ham t-1,t-2",indep p=0.3,aug_bagimsiz,"simdi kayip, t-1 ve t-2 dolu",1418.0,141.0,0.7861
+"E ham t-1,t-2",indep p=0.3,aug_bagimsiz,"simdi kayip, t-1 dolu, t-2 eksik",723.0,64.0,0.6986
+"E ham t-1,t-2",indep p=0.3,aug_bagimsiz,"simdi kayip, t-1 eksik",993.0,106.0,0.5002
+"E ham t-1,t-2",burst p=0.3 L=3,aug_bagimsiz,simdi dolu,7373.0,694.0,0.8667
+"E ham t-1,t-2",burst p=0.3 L=3,aug_bagimsiz,"simdi kayip, t-1 ve t-2 dolu",838.0,82.0,0.8225
+"E ham t-1,t-2",burst p=0.3 L=3,aug_bagimsiz,"simdi kayip, t-1 dolu, t-2 eksik",178.0,15.0,0.4797
+"E ham t-1,t-2",burst p=0.3 L=3,aug_bagimsiz,"simdi kayip, t-1 eksik",2161.0,196.0,0.2997
+"E ham t-1,t-2",region p=0.3 L=3,aug_bagimsiz,simdi dolu,7348.0,681.0,0.8784
+"E ham t-1,t-2",region p=0.3 L=3,aug_bagimsiz,"simdi kayip, t-1 ve t-2 dolu",708.0,75.0,0.7879
+"E ham t-1,t-2",region p=0.3 L=3,aug_bagimsiz,"simdi kayip, t-1 dolu, t-2 eksik",170.0,15.0,0.5222
+"E ham t-1,t-2",region p=0.3 L=3,aug_bagimsiz,"simdi kayip, t-1 eksik",2324.0,216.0,0.3028
+"E ham t-1,t-2",indep p=0.3,aug_kumeli,simdi dolu,7416.0,676.0,0.868
+"E ham t-1,t-2",indep p=0.3,aug_kumeli,"simdi kayip, t-1 ve t-2 dolu",1418.0,141.0,0.7753
+"E ham t-1,t-2",indep p=0.3,aug_kumeli,"simdi kayip, t-1 dolu, t-2 eksik",723.0,64.0,0.6924
+"E ham t-1,t-2",indep p=0.3,aug_kumeli,"simdi kayip, t-1 eksik",993.0,106.0,0.4571
+"E ham t-1,t-2",burst p=0.3 L=3,aug_kumeli,simdi dolu,7373.0,694.0,0.8751
+"E ham t-1,t-2",burst p=0.3 L=3,aug_kumeli,"simdi kayip, t-1 ve t-2 dolu",838.0,82.0,0.8048
+"E ham t-1,t-2",burst p=0.3 L=3,aug_kumeli,"simdi kayip, t-1 dolu, t-2 eksik",178.0,15.0,0.5635
+"E ham t-1,t-2",burst p=0.3 L=3,aug_kumeli,"simdi kayip, t-1 eksik",2161.0,196.0,0.2821
+"E ham t-1,t-2",region p=0.3 L=3,aug_kumeli,simdi dolu,7348.0,681.0,0.8789
+"E ham t-1,t-2",region p=0.3 L=3,aug_kumeli,"simdi kayip, t-1 ve t-2 dolu",708.0,75.0,0.7687
+"E ham t-1,t-2",region p=0.3 L=3,aug_kumeli,"simdi kayip, t-1 dolu, t-2 eksik",170.0,15.0,0.6435
+"E ham t-1,t-2",region p=0.3 L=3,aug_kumeli,"simdi kayip, t-1 eksik",2324.0,216.0,0.2841
+"E ham t-1,t-2",indep p=0.3,esles,simdi dolu,7416.0,676.0,0.8618
+"E ham t-1,t-2",indep p=0.3,esles,"simdi kayip, t-1 ve t-2 dolu",1418.0,141.0,0.7621
+"E ham t-1,t-2",indep p=0.3,esles,"simdi kayip, t-1 dolu, t-2 eksik",723.0,64.0,0.659
+"E ham t-1,t-2",indep p=0.3,esles,"simdi kayip, t-1 eksik",993.0,106.0,0.4482
+"E ham t-1,t-2",burst p=0.3 L=3,esles,simdi dolu,7373.0,694.0,0.8663
+"E ham t-1,t-2",burst p=0.3 L=3,esles,"simdi kayip, t-1 ve t-2 dolu",838.0,82.0,0.8026
+"E ham t-1,t-2",burst p=0.3 L=3,esles,"simdi kayip, t-1 dolu, t-2 eksik",178.0,15.0,0.3597
+"E ham t-1,t-2",burst p=0.3 L=3,esles,"simdi kayip, t-1 eksik",2161.0,196.0,0.273
+"E ham t-1,t-2",region p=0.3 L=3,esles,simdi dolu,7348.0,681.0,0.8749
+"E ham t-1,t-2",region p=0.3 L=3,esles,"simdi kayip, t-1 ve t-2 dolu",708.0,75.0,0.7528
+"E ham t-1,t-2",region p=0.3 L=3,esles,"simdi kayip, t-1 dolu, t-2 eksik",170.0,15.0,0.4438
+"E ham t-1,t-2",region p=0.3 L=3,esles,"simdi kayip, t-1 eksik",2324.0,216.0,0.2768
+"E ham t-1,t-2",indep p=0.3,esles_x6,simdi dolu,7416.0,676.0,0.8694
+"E ham t-1,t-2",indep p=0.3,esles_x6,"simdi kayip, t-1 ve t-2 dolu",1418.0,141.0,0.7862
+"E ham t-1,t-2",indep p=0.3,esles_x6,"simdi kayip, t-1 dolu, t-2 eksik",723.0,64.0,0.7159
+"E ham t-1,t-2",indep p=0.3,esles_x6,"simdi kayip, t-1 eksik",993.0,106.0,0.4939
+"E ham t-1,t-2",burst p=0.3 L=3,esles_x6,simdi dolu,7373.0,694.0,0.873
+"E ham t-1,t-2",burst p=0.3 L=3,esles_x6,"simdi kayip, t-1 ve t-2 dolu",838.0,82.0,0.7977
+"E ham t-1,t-2",burst p=0.3 L=3,esles_x6,"simdi kayip, t-1 dolu, t-2 eksik",178.0,15.0,0.4759
+"E ham t-1,t-2",burst p=0.3 L=3,esles_x6,"simdi kayip, t-1 eksik",2161.0,196.0,0.2959
+"E ham t-1,t-2",region p=0.3 L=3,esles_x6,simdi dolu,7348.0,681.0,0.8769
+"E ham t-1,t-2",region p=0.3 L=3,esles_x6,"simdi kayip, t-1 ve t-2 dolu",708.0,75.0,0.7916
+"E ham t-1,t-2",region p=0.3 L=3,esles_x6,"simdi kayip, t-1 dolu, t-2 eksik",170.0,15.0,0.5703
+"E ham t-1,t-2",region p=0.3 L=3,esles_x6,"simdi kayip, t-1 eksik",2324.0,216.0,0.2995

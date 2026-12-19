@@ -1,0 +1,161 @@
+bozulma,duzey,mod,model,fold,rep,pr_auc
+gurultu,0.25,egitim temiz,zamansiz (13),0,0,0.7148091642380067
+gurultu,0.25,egitim ayni bozuk,zamansiz (13),0,0,0.7270843719293686
+gurultu,0.25,egitim temiz,zamanli (34),0,0,0.8446739781897414
+gurultu,0.25,egitim ayni bozuk,zamanli (34),0,0,0.8452437150404245
+gurultu,0.25,egitim temiz,zamansiz (13),1,0,0.6573244626090632
+gurultu,0.25,egitim ayni bozuk,zamansiz (13),1,0,0.6789409819113462
+gurultu,0.25,egitim temiz,zamanli (34),1,0,0.8693594680233935
+gurultu,0.25,egitim ayni bozuk,zamanli (34),1,0,0.8716773767032189
+gurultu,0.25,egitim temiz,zamansiz (13),2,0,0.6810746246067868
+gurultu,0.25,egitim ayni bozuk,zamansiz (13),2,0,0.711740250191713
+gurultu,0.25,egitim temiz,zamanli (34),2,0,0.8589649524885727
+gurultu,0.25,egitim ayni bozuk,zamanli (34),2,0,0.8699279102114142
+gurultu,0.25,egitim temiz,zamansiz (13),3,0,0.6593790075249127
+gurultu,0.25,egitim ayni bozuk,zamansiz (13),3,0,0.6819735939416098
+gurultu,0.25,egitim temiz,zamanli (34),3,0,0.8120039004333993
+gurultu,0.25,egitim ayni bozuk,zamanli (34),3,0,0.8125168758646849
+gurultu,0.25,egitim temiz,zamansiz (13),4,0,0.6796114475931331
+gurultu,0.25,egitim ayni bozuk,zamansiz (13),4,0,0.6993432755980412
+gurultu,0.25,egitim temiz,zamanli (34),4,0,0.8487169771694661
+gurultu,0.25,egitim ayni bozuk,zamanli (34),4,0,0.8661225731921617
+gurultu,0.5,egitim temiz,zamansiz (13),0,0,0.5594221679067336
+gurultu,0.5,egitim ayni bozuk,zamansiz (13),0,0,0.6438354715520872
+gurultu,0.5,egitim temiz,zamanli (34),0,0,0.7380273863537314
+gurultu,0.5,egitim ayni bozuk,zamanli (34),0,0,0.7965856932300347
+gurultu,0.5,egitim temiz,zamansiz (13),1,0,0.45018719762053655
+gurultu,0.5,egitim ayni bozuk,zamansiz (13),1,0,0.505120576065982
+gurultu,0.5,egitim temiz,zamanli (34),1,0,0.7494185919094463
+gurultu,0.5,egitim ayni bozuk,zamanli (34),1,0,0.8027683364068908
+gurultu,0.5,egitim temiz,zamansiz (13),2,0,0.49457570657903044
+gurultu,0.5,egitim ayni bozuk,zamansiz (13),2,0,0.5830421394447977
+gurultu,0.5,egitim temiz,zamanli (34),2,0,0.7086309756758534
+gurultu,0.5,egitim ayni bozuk,zamanli (34),2,0,0.7641069938487507
+gurultu,0.5,egitim temiz,zamansiz (13),3,0,0.5153757430791156
+gurultu,0.5,egitim ayni bozuk,zamansiz (13),3,0,0.5844744422752176
+gurultu,0.5,egitim temiz,zamanli (34),3,0,0.7044698581253138
+gurultu,0.5,egitim ayni bozuk,zamanli (34),3,0,0.7574557470737702
+gurultu,0.5,egitim temiz,zamansiz (13),4,0,0.5262375072150127
+gurultu,0.5,egitim ayni bozuk,zamansiz (13),4,0,0.6007177843494312
+gurultu,0.5,egitim temiz,zamanli (34),4,0,0.7755206427341833
+gurultu,0.5,egitim ayni bozuk,zamanli (34),4,0,0.8114513227082236
+gurultu,1.0,egitim temiz,zamansiz (13),0,0,0.36191685470736434
+gurultu,1.0,egitim ayni bozuk,zamansiz (13),0,0,0.5661853777968314
+gurultu,1.0,egitim temiz,zamanli (34),0,0,0.5534332327275645
+gurultu,1.0,egitim ayni bozuk,zamanli (34),0,0,0.7118621406474818
+gurultu,1.0,egitim temiz,zamansiz (13),1,0,0.2484092871150865
+gurultu,1.0,egitim ayni bozuk,zamansiz (13),1,0,0.4292976981226336
+gurultu,1.0,egitim temiz,zamanli (34),1,0,0.438761308676825
+gurultu,1.0,egitim ayni bozuk,zamanli (34),1,0,0.6736132088062416
+gurultu,1.0,egitim temiz,zamansiz (13),2,0,0.2854851767517068
+gurultu,1.0,egitim ayni bozuk,zamansiz (13),2,0,0.45653496882554956
+gurultu,1.0,egitim temiz,zamanli (34),2,0,0.4034287258441373
+gurultu,1.0,egitim ayni bozuk,zamanli (34),2,0,0.6933147009631416
+gurultu,1.0,egitim temiz,zamansiz (13),3,0,0.3784889444010862
+gurultu,1.0,egitim ayni bozuk,zamansiz (13),3,0,0.493868381069077
+gurultu,1.0,egitim temiz,zamanli (34),3,0,0.4627158814760101
+gurultu,1.0,egitim ayni bozuk,zamanli (34),3,0,0.672577000948182
+gurultu,1.0,egitim temiz,zamansiz (13),4,0,0.32502383110455974
+gurultu,1.0,egitim ayni bozuk,zamansiz (13),4,0,0.48146680221156607
+gurultu,1.0,egitim temiz,zamanli (34),4,0,0.5274990726265005
+gurultu,1.0,egitim ayni bozuk,zamanli (34),4,0,0.697973723973651
+kayip,0.1,egitim temiz,zamansiz (13),0,0,0.3138097239920305
+kayip,0.1,egitim ayni bozuk,zamansiz (13),0,0,0.7031744875665145
+kayip,0.1,egitim temiz,zamanli (34),0,0,0.7762459722489287
+kayip,0.1,egitim ayni bozuk,zamanli (34),0,0,0.8054868034498998
+kayip,0.1,egitim temiz,zamansiz (13),1,0,0.24061573190366947
+kayip,0.1,egitim ayni bozuk,zamansiz (13),1,0,0.6754130017578416
+kayip,0.1,egitim temiz,zamanli (34),1,0,0.717821399907875
+kayip,0.1,egitim ayni bozuk,zamanli (34),1,0,0.8179598667732506
+kayip,0.1,egitim temiz,zamansiz (13),2,0,0.45500672300769623
+kayip,0.1,egitim ayni bozuk,zamansiz (13),2,0,0.6539795004029645
+kayip,0.1,egitim temiz,zamanli (34),2,0,0.7774152895060774
+kayip,0.1,egitim ayni bozuk,zamanli (34),2,0,0.7813514649547623
+kayip,0.1,egitim temiz,zamansiz (13),3,0,0.5200710797358076
+kayip,0.1,egitim ayni bozuk,zamansiz (13),3,0,0.6646665163756749
+kayip,0.1,egitim temiz,zamanli (34),3,0,0.7350868097859676
+kayip,0.1,egitim ayni bozuk,zamanli (34),3,0,0.7551451498898459
+kayip,0.1,egitim temiz,zamansiz (13),4,0,0.29479131374368667
+kayip,0.1,egitim ayni bozuk,zamansiz (13),4,0,0.7075155768556787
+kayip,0.1,egitim temiz,zamanli (34),4,0,0.7665063689287064
+kayip,0.1,egitim ayni bozuk,zamanli (34),4,0,0.827087422386791
+kayip,0.2,egitim temiz,zamansiz (13),0,0,0.23133684411554714
+kayip,0.2,egitim ayni bozuk,zamansiz (13),0,0,0.6259277209739363
+kayip,0.2,egitim temiz,zamanli (34),0,0,0.623454059711961
+kayip,0.2,egitim ayni bozuk,zamanli (34),0,0,0.6952563908705675
+kayip,0.2,egitim temiz,zamansiz (13),1,0,0.16468947689818228
+kayip,0.2,egitim ayni bozuk,zamansiz (13),1,0,0.5933301540929171
+kayip,0.2,egitim temiz,zamanli (34),1,0,0.5399824757836467
+kayip,0.2,egitim ayni bozuk,zamanli (34),1,0,0.6933436313774255
+kayip,0.2,egitim temiz,zamansiz (13),2,0,0.3551607902381706
+kayip,0.2,egitim ayni bozuk,zamansiz (13),2,0,0.5848503035942431
+kayip,0.2,egitim temiz,zamanli (34),2,0,0.6688517796396756
+kayip,0.2,egitim ayni bozuk,zamanli (34),2,0,0.6832456364731755
+kayip,0.2,egitim temiz,zamansiz (13),3,0,0.4112896049650601
+kayip,0.2,egitim ayni bozuk,zamansiz (13),3,0,0.567433033675374
+kayip,0.2,egitim temiz,zamanli (34),3,0,0.5955286854263805
+kayip,0.2,egitim ayni bozuk,zamanli (34),3,0,0.6565025299478574
+kayip,0.2,egitim temiz,zamansiz (13),4,0,0.21302591289252973
+kayip,0.2,egitim ayni bozuk,zamansiz (13),4,0,0.6102320088862786
+kayip,0.2,egitim temiz,zamanli (34),4,0,0.5860696348763194
+kayip,0.2,egitim ayni bozuk,zamanli (34),4,0,0.7051108629709398
+kayip,0.3,egitim temiz,zamansiz (13),0,0,0.20328715137966413
+kayip,0.3,egitim ayni bozuk,zamansiz (13),0,0,0.5481501589622527
+kayip,0.3,egitim temiz,zamanli (34),0,0,0.4674126593698899
+kayip,0.3,egitim ayni bozuk,zamanli (34),0,0,0.6089204400567033
+kayip,0.3,egitim temiz,zamansiz (13),1,0,0.1300868749186356
+kayip,0.3,egitim ayni bozuk,zamansiz (13),1,0,0.5102084551140388
+kayip,0.3,egitim temiz,zamanli (34),1,0,0.38439186036400336
+kayip,0.3,egitim ayni bozuk,zamanli (34),1,0,0.6317713173102231
+kayip,0.3,egitim temiz,zamansiz (13),2,0,0.2896749891840493
+kayip,0.3,egitim ayni bozuk,zamansiz (13),2,0,0.4464781895610816
+kayip,0.3,egitim temiz,zamanli (34),2,0,0.5263421893841246
+kayip,0.3,egitim ayni bozuk,zamanli (34),2,0,0.5553121515125402
+kayip,0.3,egitim temiz,zamansiz (13),3,0,0.3544496273703179
+kayip,0.3,egitim ayni bozuk,zamansiz (13),3,0,0.5075076367047499
+kayip,0.3,egitim temiz,zamanli (34),3,0,0.5035512927771565
+kayip,0.3,egitim ayni bozuk,zamanli (34),3,0,0.5860387233834659
+kayip,0.3,egitim temiz,zamansiz (13),4,0,0.15565821535434723
+kayip,0.3,egitim ayni bozuk,zamansiz (13),4,0,0.5185980114202775
+kayip,0.3,egitim temiz,zamanli (34),4,0,0.44001003774251357
+kayip,0.3,egitim ayni bozuk,zamanli (34),4,0,0.5839081236273499
+kayip,0.5,egitim temiz,zamansiz (13),0,0,0.1571710926564948
+kayip,0.5,egitim ayni bozuk,zamansiz (13),0,0,0.4099158730436217
+kayip,0.5,egitim temiz,zamanli (34),0,0,0.2656547499528503
+kayip,0.5,egitim ayni bozuk,zamanli (34),0,0,0.41844318429786037
+kayip,0.5,egitim temiz,zamansiz (13),1,0,0.09726752971274434
+kayip,0.5,egitim ayni bozuk,zamansiz (13),1,0,0.40962959891696543
+kayip,0.5,egitim temiz,zamanli (34),1,0,0.22541360912383365
+kayip,0.5,egitim ayni bozuk,zamanli (34),1,0,0.4609862770911952
+kayip,0.5,egitim temiz,zamansiz (13),2,0,0.2577567613115217
+kayip,0.5,egitim ayni bozuk,zamansiz (13),2,0,0.39259062872596023
+kayip,0.5,egitim temiz,zamanli (34),2,0,0.3265130547753777
+kayip,0.5,egitim ayni bozuk,zamanli (34),2,0,0.4132857920203223
+kayip,0.5,egitim temiz,zamansiz (13),3,0,0.26905222614483676
+kayip,0.5,egitim ayni bozuk,zamansiz (13),3,0,0.37760061972135844
+kayip,0.5,egitim temiz,zamanli (34),3,0,0.325487731464328
+kayip,0.5,egitim ayni bozuk,zamanli (34),3,0,0.3981625867674203
+kayip,0.5,egitim temiz,zamansiz (13),4,0,0.12122683223126511
+kayip,0.5,egitim ayni bozuk,zamansiz (13),4,0,0.43161122505891253
+kayip,0.5,egitim temiz,zamanli (34),4,0,0.3016819631443905
+kayip,0.5,egitim ayni bozuk,zamanli (34),4,0,0.4617839730428854
+temiz,0.0,egitim temiz,zamansiz (13),0,0,0.7856110113661642
+temiz,0.0,egitim temiz,zamanli (34),0,0,0.8803530615204811
+temiz,0.0,egitim temiz,zamansiz (13),1,0,0.7364909719559664
+temiz,0.0,egitim temiz,zamanli (34),1,0,0.9079084456353325
+temiz,0.0,egitim temiz,zamansiz (13),2,0,0.7451275738741584
+temiz,0.0,egitim temiz,zamanli (34),2,0,0.9019959451929734
+temiz,0.0,egitim temiz,zamansiz (13),3,0,0.7355525330683094
+temiz,0.0,egitim temiz,zamanli (34),3,0,0.849541415126449
+temiz,0.0,egitim temiz,zamansiz (13),4,0,0.7706213475520601
+temiz,0.0,egitim temiz,zamanli (34),4,0,0.907995488112303
+temiz,0.0,egitim ayni bozuk,zamansiz (13),0,0,0.7856110113661642
+temiz,0.0,egitim ayni bozuk,zamanli (34),0,0,0.8803530615204811
+temiz,0.0,egitim ayni bozuk,zamansiz (13),1,0,0.7364909719559664
+temiz,0.0,egitim ayni bozuk,zamanli (34),1,0,0.9079084456353325
+temiz,0.0,egitim ayni bozuk,zamansiz (13),2,0,0.7451275738741584
+temiz,0.0,egitim ayni bozuk,zamanli (34),2,0,0.9019959451929734
+temiz,0.0,egitim ayni bozuk,zamansiz (13),3,0,0.7355525330683094
+temiz,0.0,egitim ayni bozuk,zamanli (34),3,0,0.849541415126449
+temiz,0.0,egitim ayni bozuk,zamansiz (13),4,0,0.7706213475520601
+temiz,0.0,egitim ayni bozuk,zamanli (34),4,0,0.907995488112303

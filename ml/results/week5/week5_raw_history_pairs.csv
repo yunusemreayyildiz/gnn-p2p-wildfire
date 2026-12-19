@@ -1,0 +1,9 @@
+A,B,soru,tur_ortalamasi_A-B,A>B olan tur,bootstrap_fark,ci95_alt,ci95_ust
+"D d1+d2+rm3 (Hafta 4, 34)",A zamansiz (13),Hafta 4 sonucunun yeniden uretimi,0.1349,5/5,0.1316,0.1042,0.1606
+"E ham t-1,t-2",A zamansiz (13),ham gecmis zamansiza gore kazandiriyor mu?,0.1443,5/5,0.1415,0.1153,0.1698
+"E ham t-1,t-2",B d1+d2 (fark),ham gecmis - fark (asil soru),0.0131,5/5,0.0139,0.0085,0.02
+"F ham t-1,t-2 + d1,d2",B d1+d2 (fark),farka ham degerler eklemek,0.0139,5/5,0.0149,0.0106,0.0196
+B d1+d2 (fark),B1 yalniz d1 (1 adim fark),2. adim gecmis gerekli mi?,0.0088,5/5,0.0087,0.0025,0.0159
+B1 yalniz d1 (1 adim fark),G yalniz d2 (2 adim = 20 s once),10 s onceki referans - 20 s onceki referans (orneklemeyi seyreltmenin kabaca etkisi),0.0186,5/5,0.0184,0.0058,0.0306
+G yalniz d2 (2 adim = 20 s once),A zamansiz (13),20 s onceki tek referans bile kazandiriyor mu?,0.1037,5/5,0.1005,0.0777,0.1243
+"D d1+d2+rm3 (Hafta 4, 34)",B d1+d2 (fark),farka rm3 eklemek,0.0037,4/5,0.004,-0.0016,0.0088

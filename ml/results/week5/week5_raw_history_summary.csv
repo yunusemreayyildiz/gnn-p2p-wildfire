@@ -1,0 +1,10 @@
+set,n_features,pr_auc_mean,pr_auc_std_over_folds
+A zamansiz (13),13,0.7547,0.0224
+B d1+d2 (fark),27,0.8858,0.0221
+B1 yalniz d1 (1 adim fark),20,0.877,0.0244
+C yalniz rm3 (ortalama),20,0.8605,0.0294
+"D d1+d2+rm3 (Hafta 4, 34)",34,0.8896,0.0251
+"E ham t-1,t-2",27,0.8989,0.0261
+E1 ham t-1,20,0.8855,0.0218
+"F ham t-1,t-2 + d1,d2",41,0.8998,0.0239
+G yalniz d2 (2 adim = 20 s once),20,0.8584,0.0242
