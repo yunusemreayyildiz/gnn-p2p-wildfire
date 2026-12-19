@@ -1,0 +1,7 @@
+# ML dependencies for the toy-data experiments in ml/ (developed and tested with Python 3.12)
+-r ../requirements.txt
+lightgbm>=4.7,<5
+scikit-learn>=1.9,<2
+networkx>=3.7,<4
+torch>=2.14,<3
+torch-geometric>=2.8,<3
