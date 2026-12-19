@@ -1,28 +1,20 @@
-"""Hafta 5 deneyleri (schemas.yaml v0.1, toy_multiverse).
+"""Week 5 experiments (schemas.yaml v0.1, toy_multiverse).
 
-Çalıştırma (proje kökünden):
+Usage (from project root):
     python -m ml.week5_experiments raw_history --data_dir generated/toy_multiverse
     python -m ml.week5_experiments robustness  --data_dir generated/toy_multiverse
 
-raw_history  : "Kazancı sağlayan eğilim mi (fark), yoksa geçmiş değerin kendisi mi (ham t-1, t-2)?"
-robustness   : Girdilere kontrollü gürültü ve eksik gözlem eklenince zamanlı ve zamansız
-               modelin PR-AUC'si nasıl bozuluyor?
+raw_history  : "Is the gain driven by the trend (difference), or by the historical value itself (raw t-1, t-2)?"
+robustness   : How does the PR-AUC of temporal and non-temporal models degrade when controlled
+               noise and missing observations are added to the inputs?
 
-Her iki deney de Hafta 4'teki düzeni izler:
-- 20 senaryo, fire_id düzeyinde 5 katlı çapraz doğrulama (her turda 4 test, 4 doğrulama, 12 eğitim).
-- Etiket: H = 60 s, yalnızca t anında hâlâ bağlı (etiket satırı olan) ve canlı düğümler.
-- Ana ölçü PR-AUC (eşikten bağımsız). Eşik seçimi bu deneylerde gerekmez.
-- Sızıntı: zamansal özellikler yalnızca geçmiş ve bugünü kullanır; ardışık olmayan adım "eksik" sayılır.
-- Model: LightGBM (evaluate_baselines.py'deki ayarlarla). LightGBM kurulu değilse
-  scikit-learn HistGradientBoosting'e düşer ve bunu çıktıda açıkça yazar.
-
-Varsayımlar (Hafta 4 kodunu görmediğim için):
-- Katlar: fire_id'ler fold_seed ile karıştırılıp 5 gruba bölünür; tur k'da test = grup k,
-  doğrulama = grup (k+1) mod 5 (PR-AUC için kullanılmaz, yalnızca eğitim boyutunu 12'de tutar).
-  Bu, Hafta 4'te kullandığın bölmeyle birebir aynı olmayabilir. Mutlak değerler biraz oynayabilir,
-  kıyaslamalar aynı katlarda yapıldığı için geçerlidir.
-- Eksik değerler imputasyon olmadan doğrudan modele verilir (LightGBM/HistGB NaN'i yerel işler).
-- rm3 = son 3 gözlemin ortalaması ve üçü de varsa hesaplanır; biri eksikse NaN.
+Both experiments follow the Week 4 setup:
+- 20 scenarios, 5-fold cross-validation at the fire_id level (4 test, 4 validation, 12 train per fold).
+- Label: H = 60 s, only alive nodes still connected at time t (with a label row).
+- Primary metric: PR-AUC (threshold-independent). Threshold selection is not needed in these experiments.
+- Leakage: temporal features use only the past and present; non-consecutive steps count as "missing".
+- Model: LightGBM (with the settings from evaluate_baselines.py). If LightGBM is not installed,
+  falls back to scikit-learn HistGradientBoosting and logs this explicitly in the output.
 """
 from __future__ import annotations
 
