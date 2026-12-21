@@ -53,7 +53,7 @@ from fire_model.inputs import (Grid, buffer_mask, majority_to_grid, map_fuel, re
                                read_wind_series, slope_aspect, warp_to_grid, wind_at, wind_from_series)
 from fire_model.rothermel import Moisture, load_fuel_models  # noqa: E402
 from fire_model.export import (Deployment, deploy_nodes, fire_rows, flame_length_at_arrival,  # noqa: E402
-                               random_rows, validate_fire_only, write_dataset)
+                               random_rows, sinks, validate_fire_only, write_dataset)
 from fire_model.spread import arrival_time, arrival_time_unsteady, surface_fire_grid  # noqa: E402
 from fire_model.timewarp import warp_to_growth  # noqa: E402
 
@@ -364,7 +364,7 @@ def export(cfg, grid, t, flame, elev, codes, duration: float, ds: Path, settings
     # reference mask are placed (and survive) as in an unmasked run
 
     fire = fire_rows(nodes, grid, fire_id, t, flame, duration, float(ex.get("fail_margin_s", 0)))
-    rows = fire + random_rows(fire, int(ex.get("random_seed", 0)))
+    rows = fire + random_rows(fire, int(ex.get("random_seed", 0)), keep=sinks(nodes))
     info = dict(
         fire_ids=[fire_id], deployment_ids=[dep.deployment_id], status=status,
         event_id=ex.get("event_id", fire_id),
@@ -375,7 +375,7 @@ def export(cfg, grid, t, flame, elev, codes, duration: float, ds: Path, settings
         grid=dict(cell_size_m=grid.cell_size_m, origin_x=grid.origin_x, origin_y=grid.origin_y,
                   nrows=grid.nrows, ncols=grid.ncols),
         duration_s=duration, duration_rule=str(ex["duration"]), fail_margin_s=float(ex.get("fail_margin_s", 0)),
-        random_matching="same count, same failure-time multiset, nodes uniform at random",
+        random_matching="same count, same failure-time multiset, sensors uniform at random; sinks keep their fire-run fate",
         random_seed=int(ex.get("random_seed", 0)),
         deployment=dict(layout=dep.layout, box=list(box), spacing_m=dep.spacing_m, n_nodes=len(nodes),
                         seed=dep.seed, sink="furthest from ignition" if dep.sink_xy is None else list(dep.sink_xy)),

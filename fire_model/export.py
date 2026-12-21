@@ -10,7 +10,8 @@
                    (predecessor cell on the fastest path; head direction at the ignition cell).
                    t_fail_s = max(0, t_arrival_s - fail_margin_s); fail_mode fire / none.
   random rows      same number of failures and the same multiset of failure times as the fire run, on nodes
-                   drawn uniformly at random; t_arrival_s and flame_length_m null. The matching function is
+                   drawn uniformly at random among the sensors; a sink keeps its fire-run fate (survives or
+                   fails at the same time). t_arrival_s and flame_length_m null. The matching function is
                    swappable (open decision in schemas.yaml).
 
 Writes <out>/nodes/<deployment_id>.csv and <out>/fire_trace.parquet (the layout of validate_dataset.py,
@@ -25,7 +26,7 @@ import subprocess
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Iterable
 
 import numpy as np
 import pandas as pd
@@ -173,6 +174,11 @@ def fire_rows(nodes: pd.DataFrame, grid: Grid, fire_id: str, arrival_s: np.ndarr
     return rows
 
 
+def sinks(nodes: pd.DataFrame) -> list[int]:
+    """node_id of every node with role sink (the `keep` argument of random_rows)."""
+    return [int(n) for n in nodes.loc[nodes["role"] == "sink", "node_id"]]
+
+
 def same_count_same_times(node_ids: list[int], fail_times: list[float], rng: random.Random) -> dict[int, float]:
     """Random matching: as many failures as the fire run, same time multiset, nodes uniform at random."""
     chosen = rng.sample(sorted(node_ids), len(fail_times))
@@ -182,16 +188,25 @@ def same_count_same_times(node_ids: list[int], fail_times: list[float], rng: ran
 
 
 def random_rows(fire: list[dict], seed: int = 0,
-                match: Callable[[list[int], list[float], random.Random], dict[int, float]] = same_count_same_times
-                ) -> list[dict]:
-    """failure_model = random rows matched to the fire rows of one (fire_id, deployment_id)."""
+                match: Callable[[list[int], list[float], random.Random], dict[int, float]] = same_count_same_times,
+                keep: Iterable[int] = ()) -> list[dict]:
+    """failure_model = random rows matched to the fire rows of one (fire_id, deployment_id).
+
+    Nodes in `keep` (the sinks) are not drawn: each gets its fire-run t_fail_s (null if it survives the fire),
+    and the remaining failure times are matched over the other nodes. A random run then never loses a sink
+    the fire run keeps, which would cut delivery to zero for a reason the fire run does not have."""
     keys = {(r["fire_id"], r["deployment_id"]) for r in fire}
     if len(keys) != 1:
         raise ValueError(f"random_rows needs the fire rows of exactly one fire and deployment, got {sorted(keys)}")
     (fire_id, dep), = keys
+    keep = {int(n) for n in keep}
     ids = [r["node_id"] for r in fire]
-    fail = match(ids, [r["t_fail_s"] for r in fire if r["t_fail_s"] is not None],
-                 random.Random(f"{seed}:{fire_id}:{dep}"))
+    if not keep <= set(ids):
+        raise ValueError(f"keep has node ids not in the fire rows: {sorted(keep - set(ids))}")
+    fail = {r["node_id"]: r["t_fail_s"] for r in fire if r["node_id"] in keep and r["t_fail_s"] is not None}
+    fail |= match([n for n in ids if n not in keep],
+                  [r["t_fail_s"] for r in fire if r["t_fail_s"] is not None and r["node_id"] not in keep],
+                  random.Random(f"{seed}:{fire_id}:{dep}"))
     return [_row(fire_id, dep, "random", n, None, None, fail.get(n), "random" if n in fail else "none")
             for n in sorted(ids)]
 

@@ -10,7 +10,8 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from fire_model.export import (Deployment, byram_flame_length, deploy_nodes, fire_rows,  # noqa: E402
-                               flame_length_at_arrival, random_rows, spread_azimuth, write_dataset)
+                               flame_length_at_arrival, random_rows, sinks, spread_azimuth,
+                               write_dataset)
 from fire_model.inputs import Grid  # noqa: E402
 from fire_model.rothermel import Moisture, load_fuel_models, surface_fire  # noqa: E402
 from fire_model.spread import arrival_time, surface_fire_grid  # noqa: E402
@@ -172,6 +173,48 @@ def test_fire_and_random_rows(run, tmp_path):
     v.check_failure_count_fairness(rep, ft)
     assert rep.total("error") == 0 and rep.total("warning") == 0
     assert len(nd) == len(nodes) and len(ft) == 2 * len(nodes)
+
+
+def _fire(times: dict[int, float | None]) -> list[dict]:
+    return [dict(fire_id="F", deployment_id="D", failure_model="fire", node_id=n, t_arrival_s=t, flame_length_m=None,
+                 t_fail_s=t, fail_mode="none" if t is None else "fire") for n, t in times.items()]
+
+
+def _fails(rows: list[dict]) -> dict[int, float]:
+    return {r["node_id"]: r["t_fail_s"] for r in rows if r["t_fail_s"] is not None}
+
+
+def test_random_rows_keep_sink_that_survives():
+    # Half the nodes fail in the fire run, the sink (0) survives. Without `keep` some seeds fail the sink.
+    fire = _fire({n: (100.0 * n if n % 2 else None) for n in range(20)})
+    fire_times = sorted(_fails(fire).values())
+    assert any(0 in _fails(random_rows(fire, seed=s)) for s in range(50))
+    for s in range(50):
+        rnd = random_rows(fire, seed=s, keep=[0])
+        assert 0 not in _fails(rnd)
+        assert sorted(_fails(rnd).values()) == fire_times
+        assert next(r for r in rnd if r["node_id"] == 0)["fail_mode"] == "none"
+        FireTrace(**rnd[0])
+
+
+def test_random_rows_keep_sink_that_fails():
+    # The sink fails in the fire run: it fails at the same time in the random run, the others are matched.
+    fire = _fire({0: 500.0, 1: 100.0, 2: 200.0, 3: None, 4: None, 5: None})
+    for s in range(20):
+        rnd = random_rows(fire, seed=s, keep=[0])
+        f = _fails(rnd)
+        assert f[0] == 500.0 and sorted(f.values()) == [100.0, 200.0, 500.0]
+        assert next(r for r in rnd if r["node_id"] == 0)["fail_mode"] == "random"
+
+
+def test_random_rows_keep_rejects_unknown_node():
+    with pytest.raises(ValueError):
+        random_rows(_fire({0: None, 1: 10.0}), keep=[7])
+
+
+def test_sinks():
+    nodes = pd.DataFrame(dict(node_id=[0, 1, 2], role=["sink", "sensor", "sensor"]))
+    assert sinks(nodes) == [0]
 
 
 def test_fail_margin_clips_at_zero(run):

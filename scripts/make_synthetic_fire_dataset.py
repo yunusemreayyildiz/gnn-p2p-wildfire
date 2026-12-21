@@ -22,7 +22,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from fire_model.export import (Deployment, deploy_nodes, fire_rows, flame_length_at_arrival,  # noqa: E402
-                               random_rows, write_dataset)
+                               random_rows, sinks, write_dataset)
 from fire_model.inputs import Grid, slope_aspect  # noqa: E402
 from fire_model.rothermel import Moisture, load_fuel_models  # noqa: E402
 from fire_model.spread import arrival_time, surface_fire_grid  # noqa: E402
@@ -66,14 +66,14 @@ def build(out: Path, radius: int = 4) -> dict:
         flame = flame_length_at_arrival(ros, dmax, lb, heat, pred)
         for d, nd in zip(deps, nodes):
             fire = fire_rows(nd, GRID, fire_id, t, flame, DURATION_S)
-            rows += fire + random_rows(fire, seed=0)
+            rows += fire + random_rows(fire, seed=0, keep=sinks(nd))
             summary[(fire_id, d.deployment_id)] = sum(r["fail_mode"] == "fire" for r in fire)
 
     import pandas as pd
     info = dict(fire_ids=list(FIRES), deployment_ids=[d.deployment_id for d in deps], status="synthetic test data",
                 description="analytic 3 x 3 km world (scripts/make_synthetic_fire_dataset.py)", crs=GRID.crs,
                 t0_utc=None, duration_s=DURATION_S, fail_margin_s=0.0,
-                random_matching="same count, same failure-time multiset, nodes uniform at random", random_seed=0)
+                random_matching="same count, same failure-time multiset, sensors uniform at random; sinks keep their fire-run fate", random_seed=0)
     write_dataset(out, pd.concat(nodes, ignore_index=True), rows, info)
     return summary
 
