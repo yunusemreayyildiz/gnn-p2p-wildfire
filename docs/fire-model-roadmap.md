@@ -122,7 +122,7 @@ gusts 8 m/s), WAF 0.4, TU5 for all tree cover, no crown fire and no spotting.
 - Fire duration: `duration: reference_area` cuts the run when the modelled area equals the reference area
   (63.1 h in v0). Without a cut, constant weather burns every connected burnable cell.
 - `fail_margin_s` (default 0) gives `t_fail_s = max(0, t_arrival_s − margin)`.
-- Random matching: same count and same multiset of failure times, nodes uniform at random.
+- Random matching: same count and same multiset of failure times, sensors uniform at random; a sink keeps its fire-run fate (it survives in both runs or fails at the same time in both).
   `random_rows(match=...)` takes another matching function.
 - v0 result: 239 nodes on a 1 km grid, 108 fail. Flame length median 2.2 m, max 3.7 m.
   0 errors from the validator's schema, key and fire_trace checks; the Pydantic models accept every row.
