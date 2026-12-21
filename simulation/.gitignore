@@ -5,3 +5,16 @@ output/
 *.pyc
 FinalProjectFlora/simulations/results/
 FinalProjectFlora/simulations/*.csv
+
+# OMNeT++ build artifacts, generated message code, and run outputs
+FinalProjectFlora/FinalProjectFlora
+FinalProjectFlora/.oppbuildspec
+FinalProjectFlora/Makefile
+FinalProjectFlora/out/
+FinalProjectFlora/results/
+FinalProjectFlora/src/results/
+FinalProjectFlora/**/*_m.cc
+FinalProjectFlora/**/*_m.h
+FinalProjectFlora/**/*.o
+FinalProjectFlora/**/*.d
+FinalProjectFlora/**/.qtenvrc

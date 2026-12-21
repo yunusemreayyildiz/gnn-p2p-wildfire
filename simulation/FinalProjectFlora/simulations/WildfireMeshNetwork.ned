@@ -1,0 +1,32 @@
+package wildfire.simulations;
+
+import flora.LoRaPhy.LoRaMedium;
+import wildfire.node.MeshLoRaNode;
+
+// --- Marmaris 239-Node Wildfire Mesh Network ---
+// * Full-scale P2P LoRa sensor network built from the Marmaris 2021 D1 deployment.
+// * Node positions, roles, radio settings and battery values come from generated INI files.
+// * Uses FLoRa's LoRaMedium paired with our custom 3D WildfirePathLoss model.
+
+network WildfireMeshNetwork
+{
+    parameters:
+        int numNodes = default(239);        //Number of sensor and sink nodes in the deployment
+        double areaWidth @unit(m) = default(17940m);  //Local X extent in meters (UTM easting span)
+        double areaHeight @unit(m) = default(18800m); //Local Y extent in meters (UTM northing span)
+        @display("bgb=17940,18800;bgu=m");  //17.94 km x 18.80 km playground in meters
+    submodules:
+
+        //Shared wireless medium carrying LoRa signals between all nodes
+        radioMedium: LoRaMedium {
+            parameters:
+                pathLoss.typename = "wildfire.phy.WildfirePathLoss"; //3D log-distance + shadowing path loss
+                @display("p=300,300");
+        }
+
+        //Array of sensor/sink nodes configured by Topology_D1 in simulation/data_in/D1_topology.ini
+        node[numNodes]: MeshLoRaNode {
+            parameters:
+                nodeId = index; //Assign nodeId 0..numNodes-1
+        }
+}
