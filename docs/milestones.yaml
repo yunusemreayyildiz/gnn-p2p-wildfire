@@ -1,0 +1,121 @@
+# Project milestones: the schedule the progress audit checks against.
+#
+# Read by scripts/progress_snapshot.py (collect_milestones):
+#   start        first day of week 1 (YYYY-MM-DD); gives the current week number
+#   total_weeks  length of the project in weeks
+#   milestones[].due  YYYY-MM-DD; gives days_left; null means "no date, slip cannot be measured"
+#
+# Fill in start, every due date and every owner as a team decision. Do not guess them:
+# a null is reported as "tarih yok", a guessed date is reported as slip.
+#
+# status: not_started | in_progress | done
+# role:   fire (fire model and environment data) | network (OMNeT++ network model)
+#         | ml (ML and data pipeline) | team
+# evidence: what shows the milestone is done (a tag, a merge into main, a file, a test).
+
+start: null           # TODO(team): first day of the first semester's week 1
+total_weeks: 25       # two semesters, about 25 weeks (README / audit plan)
+
+milestones:
+  - id: M1
+    title: Interface schemas frozen as v0.1
+    role: team
+    owner: null
+    due: null
+    status: done
+    evidence: tag v0.1-schema (f42fc7c, 2026-10-19)
+
+  - id: M2
+    title: Fire model core merged (Rothermel + elliptical CA, --fire-only validator, hourly wind)
+    role: fire
+    owner: null
+    due: null
+    status: done
+    evidence: PR #1 merged into main; tests/test_run_fire_model.py
+
+  - id: M3
+    title: Fire dataset v0 handed to the network owner (data_fire_v0_hourly_refmask_warp/ from a clean commit)
+    role: fire
+    owner: null
+    due: null
+    status: done
+    depends_on: [M2]
+    evidence: docs/fire-model-roadmap.md row 10 done; first sent 2026-12-14 from 5beae8a, re-sent 2026-12-21 from 4c188d9 (PR #21, sink kept in the random run); fire_run.json records the commit SHA
+
+  - id: M4
+    title: Open schema decisions closed (disconnection definition, horizon H, t_fail_s, random-loss matching, telemetry interval, CRS)
+    role: team
+    owner: null
+    due: null
+    status: not_started
+    evidence: no TODO(decision) left in schemas/schemas.yaml; schema PR merged
+
+  - id: M5
+    title: Network model on main, reads nodes + fire_trace and writes network_telemetry that passes validate_dataset.py
+    role: network
+    owner: null
+    due: null
+    status: in_progress   # first OMNeT++ project on origin/simulation/omnet, not on main
+    depends_on: [M3, M4]
+    evidence: network model directory on main; validate_dataset.py passes on its output
+
+  - id: M6
+    title: ML pipeline skeleton with baselines (persistence, GBM, LSTM, connectivity)
+    role: ml
+    owner: null
+    due: null
+    status: not_started
+    depends_on: [M4]
+    evidence: ml/ on main with tests
+
+  - id: M7
+    title: Interim report
+    role: team
+    owner: null
+    due: null
+    status: not_started
+    evidence: interim report tag (README "Tags mark milestones")
+
+  - id: M8
+    title: RQ1 experiments (routing / clustering under fire-driven vs random failure)
+    role: network
+    owner: null
+    due: null
+    status: not_started
+    depends_on: [M5]
+    evidence: experiment results tied to a commit / tag
+
+  - id: M9
+    title: Fire model hold-out validation on Milas 2021
+    role: fire
+    owner: null
+    due: null
+    status: done   # negative result: the Marmaris calibration does not transfer (16.8 h MAE vs 10.8 h threshold)
+    evidence: docs/fire-model-roadmap.md row 14 done; docs/fire-model-milas-holdout.md (PR #18)
+
+  - id: M10
+    title: Scenario dataset v1
+    role: team
+    owner: null
+    due: null
+    status: not_started
+    depends_on: [M5, M9]
+    evidence: dataset v1 tag
+
+  - id: M11
+    title: RQ2 GNN disconnection prediction (GraphSAGE / GAT + GRU) against baselines
+    role: ml
+    owner: null
+    due: null
+    status: not_started
+    depends_on: [M6, M10]
+    evidence: metrics (PR-AUC, F1, lead time, false-alarm rate) tied to a commit / tag
+
+  - id: M12
+    title: Final report and open-source release
+    role: team
+    owner: null
+    due: null
+    status: not_started
+    depends_on: [M8, M11]
+    evidence: final tag; license chosen (README License section still TBD)
