@@ -11,8 +11,17 @@ void WildfirePathLoss::initialize(int stage)
 {
     flora::LoRaPathLossOulu::initialize(stage);
     if (stage == INITSTAGE_LOCAL) {
-        //Read upper-bound communication range used by INET's medium cache
+        //Read range-bound parameters used by INET's medium cache and rangeFilter
         maxRange = inet::units::values::m(par("maxRange").doubleValueInUnit("m"));
+        rangeRefTxPowerDbm = par("rangeRefTxPower").doubleValueInUnit("dBm");
+        rangeRefSensitivityDbm = par("rangeRefSensitivity").doubleValueInUnit("dBm");
+        shadowingRangeSigmas = par("shadowingRangeSigmas").doubleValue();
+
+        //Optionally suppress Qtenv's built-in sendDirect signal lines on the network canvas
+        if (hasGUI() && par("hideRawSignalAnimations").boolValue()) {
+            if (omnetpp::cModule *net = getSimulation()->getSystemModule())
+                net->setBuiltinAnimationsAllowed(false);
+        }
     }
 }
 
@@ -81,8 +90,12 @@ inet::units::values::m WildfirePathLoss::computeRange(inet::units::values::mps p
                                                       inet::units::values::Hz frequency,
                                                       double loss) const
 {
-    //Return conservative maxRange so INET doesn't prematurely filter out shadowed links
-    return maxRange;
+    //Compute effective communication range matching the log-distance path-loss formula
+    double marginDb = rangeRefTxPowerDbm - B + antennaGain - rangeRefSensitivityDbm;
+    if (sigma > 0.0 && shadowingRangeSigmas > 0.0)
+        marginDb += shadowingRangeSigmas * sigma; //Add fading headroom so shadowed hops are preserved
+    double computed = d0.get() * std::pow(10.0, marginDb / (10.0 * n)) + 1.0; //+1m guard for strict '<' rangeFilter
+    return inet::units::values::m(std::min(computed, maxRange.get()));
 }
 
 }

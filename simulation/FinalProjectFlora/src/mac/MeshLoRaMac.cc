@@ -21,8 +21,9 @@ Define_Module(MeshLoRaMac);
 
 MeshLoRaMac::~MeshLoRaMac()
 {
-    //Clean up self-message timer on module destruction
+    //Clean up self-message timers on module destruction
     cancelAndDelete(backoffTimer);
+    cancelAndDelete(rxVisualTimer);
 }
 
 inet::MacAddress MeshLoRaMac::nodeIdToMac(int id)
@@ -58,6 +59,11 @@ void MeshLoRaMac::initialize(int stage)
         txCurrentMa = par("txCurrentMa").doubleValue();
         rxCurrentMa = par("rxCurrentMa").doubleValue();
         cadIdlePowerMw = par("cadIdlePowerMw").doubleValue();
+        enableVisualStateColors = par("enableVisualStateColors").boolValue();
+        enableVisualStateLabels = par("enableVisualStateLabels").boolValue();
+        enableTxRangeRing = par("enableTxRangeRing").boolValue();
+        txVisualRange = par("txVisualRange").doubleValueInUnit("m");
+        rxVisualHoldTime = par("rxVisualHoldTime").doubleValueInUnit("s");
 
         //Reset energy and MAC state
         batteryJ = batteryInitJ;
@@ -94,6 +100,15 @@ void MeshLoRaMac::initialize(int stage)
         }
 
         backoffTimer = new omnetpp::cMessage("backoffTimer");
+
+        //Detect sink role and apply initial Qtenv UI settings
+        isSinkRole = (hostModule != nullptr && hostModule->hasPar("role") &&
+                      hostModule->par("role").stdstringValue() == "sink");
+        visualState = VIS_UNSET;
+        if (hasGUI()) {
+            rxVisualTimer = new omnetpp::cMessage("rxVisualTimer");
+            updateNodeVisualState(VIS_IDLE);
+        }
     }
     else if (stage == INITSTAGE_LINK_LAYER) {
         //Keep radio listening by default so unsolicited P2P mesh packets can be received
@@ -114,6 +129,10 @@ void MeshLoRaMac::configureNetworkInterface()
 
 void MeshLoRaMac::finish()
 {
+    //Clean up GUI-only timer so OMNeT++ reports no undisposed objects
+    cancelAndDelete(rxVisualTimer);
+    rxVisualTimer = nullptr;
+
     //Charge remaining idle time up to simulation end and record scalars (.sca)
     updateIdleEnergy();
     recordScalar("totalPktsTx", totalPktsTx);
@@ -194,6 +213,8 @@ void MeshLoRaMac::shutdownMac()
     //Cancel timers and discard any pending outgoing packets
     if (backoffTimer && backoffTimer->isScheduled())
         cancelEvent(backoffTimer);
+    if (rxVisualTimer && rxVisualTimer->isScheduled())
+        cancelEvent(rxVisualTimer);
     deleteCurrentTxFrame();
     clearQueue();
 
@@ -203,6 +224,84 @@ void MeshLoRaMac::shutdownMac()
     if (networkInterface != nullptr) {
         networkInterface->setCarrier(false);
         networkInterface->setState(inet::NetworkInterface::State::DOWN);
+    }
+    updateNodeVisualState(VIS_DEAD);
+}
+
+void MeshLoRaMac::updateNodeVisualState(VisualState newState)
+{
+    //Skip all display-string work in headless Cmdenv or when state is unchanged
+    if (!hasGUI() || hostModule == nullptr || newState == visualState)
+        return;
+    visualState = newState;
+
+    //Set icon types for role of node
+    omnetpp::cDisplayString& ds = hostModule->getDisplayString();
+    ds.setTagArg("i", 0, isSinkRole ? "device/antennatower" : "misc/node");
+    ds.setTagArg("is", 0, isSinkRole ? "s" : "vs");
+
+    //Set icon colors for MAC states
+    if (enableVisualStateColors) {
+        switch (newState) {
+            case VIS_IDLE:
+                ds.setTagArg("i", 1, isSinkRole ? "#7e22ce" : "#16a34a");
+                ds.setTagArg("i", 2, isSinkRole ? "70" : "60");
+                break;
+            case VIS_TX:
+                ds.setTagArg("i", 1, "#f97316"); //Bright orange while transmitting
+                ds.setTagArg("i", 2, "85");
+                break;
+            case VIS_RX:
+                ds.setTagArg("i", 1, "#06b6d4"); //Cyan on decoded reception
+                ds.setTagArg("i", 2, "85");
+                break;
+            case VIS_DEAD:
+                ds.setTagArg("i", 1, "#475569"); //Dark gray when dead/failed
+                ds.setTagArg("i", 2, "85");
+                break;
+            default:
+                break;
+        }
+    }
+
+    if (enableTxRangeRing && newState == VIS_TX && txVisualRange > 0.0) {
+        //Live TX halo shown only while this node is actively transmitting
+        char radiusBuf[32];
+        std::snprintf(radiusBuf, sizeof(radiusBuf), "%.0f", txVisualRange);
+        ds.setTagArg("r", 0, radiusBuf);
+        ds.setTagArg("r", 1, "");        //Transparent interior so underlying nodes stay visible
+        ds.setTagArg("r", 2, "#f97316"); //Orange ring matching TX node color
+        ds.setTagArg("r", 3, "2");       //2 px outline width
+    }
+    else {
+        ds.removeTag("r");
+    }
+
+    if (!enableVisualStateLabels) {
+        ds.setTagArg("t", 0, "");
+        return;
+    }
+
+    ds.setTagArg("t", 1, "t"); //Place compact state label above icon
+    switch (newState) {
+        case VIS_IDLE:
+            ds.setTagArg("t", 0, isSinkRole ? "SINK" : "");
+            ds.setTagArg("t", 2, isSinkRole ? "#7e22ce" : "");
+            break;
+        case VIS_TX:
+            ds.setTagArg("t", 0, isSinkRole ? "SINK TX" : "TX");
+            ds.setTagArg("t", 2, "#ea580c");
+            break;
+        case VIS_RX:
+            ds.setTagArg("t", 0, isSinkRole ? "SINK RX" : "RX");
+            ds.setTagArg("t", 2, "#0891b2");
+            break;
+        case VIS_DEAD:
+            ds.setTagArg("t", 0, "DEAD");
+            ds.setTagArg("t", 2, "#dc2626");
+            break;
+        default:
+            break;
     }
 }
 
@@ -301,6 +400,11 @@ inet::Packet *MeshLoRaMac::encapsulateFrame(inet::Packet *pkt)
 
 void MeshLoRaMac::handleSelfMessage(omnetpp::cMessage *msg)
 {
+    if (msg == rxVisualTimer) {
+        if (!isDead && macState != MAC_TRANSMITTING)
+            updateNodeVisualState(VIS_IDLE);
+        return;
+    }
     if (msg == backoffTimer) {
         if (isDead || currentTxFrame == nullptr) {
             deleteCurrentTxFrame();
@@ -342,6 +446,9 @@ void MeshLoRaMac::startTransmissionNow()
 
     macState = MAC_TRANSMITTING;
     txStartTime = omnetpp::simTime(); //Saved so we can compute exact Time-on-Air when TX ends
+    if (rxVisualTimer && rxVisualTimer->isScheduled())
+        cancelEvent(rxVisualTimer);
+    updateNodeVisualState(VIS_TX);
     meshRadio->setRadioMode(inet::physicallayer::IRadio::RADIO_MODE_TRANSMITTER);
 
     //Send a duplicate down so currentTxFrame stays owned by MAC until TX finishes
@@ -393,6 +500,17 @@ void MeshLoRaMac::handleLowerPacket(inet::Packet *packet)
 
     windowPktsRx++;
     totalPktsRx++;
+
+    //Flash cyan RX state in Qtenv only for frames that actually decoded and passed MAC filtering
+    if (hasGUI() && !isDead && macState != MAC_TRANSMITTING) {
+        updateNodeVisualState(VIS_RX);
+        if (rxVisualTimer != nullptr && rxVisualHoldTime > 0.0) {
+            if (rxVisualTimer->isScheduled())
+                cancelEvent(rxVisualTimer);
+            scheduleAt(omnetpp::simTime() + rxVisualHoldTime, rxVisualTimer);
+        }
+    }
+
     sendUp(packet);
 }
 
@@ -423,6 +541,7 @@ void MeshLoRaMac::receiveSignal(omnetpp::cComponent *source, omnetpp::simsignal_
             deleteCurrentTxFrame();
             if (!isDead) {
                 macState = MAC_IDLE;
+                updateNodeVisualState(VIS_IDLE);
 
                 //Return immediately to listening mode and pull next queued packet if any
                 meshRadio->setRadioMode(inet::physicallayer::IRadio::RADIO_MODE_RECEIVER);

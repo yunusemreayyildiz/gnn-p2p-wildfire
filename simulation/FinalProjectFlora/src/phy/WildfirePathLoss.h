@@ -23,7 +23,10 @@ class WildfirePathLoss : public flora::LoRaPathLossOulu
 {
   protected:
     //Channel range & dynamic fire/smoke state
-    inet::units::values::m maxRange = inet::units::values::m(15000.0); //Safe upper bound so INET doesn't clip shadowed links
+    inet::units::values::m maxRange = inet::units::values::m(15000.0); //Upper-bound cap so INET doesn't clip extreme links
+    double rangeRefTxPowerDbm = 14.0;      //Reference TX power for computeRange()
+    double rangeRefSensitivityDbm = -130.0; //Reference SF9 sensitivity for computeRange()
+    double shadowingRangeSigmas = 3.0;     //Shadowing headroom in sigmas when sigma > 0
 
     //<int: nodeId, std::pair<3D position of node, extra attenuation in dB >= 0>
     std::map<int, std::pair<inet::Coord, double>> extraAttenuationMap;

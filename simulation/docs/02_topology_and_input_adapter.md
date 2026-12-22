@@ -2,6 +2,8 @@
 
 In Phase 1 we verified our custom LoRa P2P mesh stack (`MeshLoRaNode`, `MeshLoRaMac`, `MeshLoRaRadio`, `MeshLoRaReceiver`, and `WildfirePathLoss`) on a 4-node straight line (`SmokeTest4Node`). In **Phase 2**, we scale that exact same stack up to the real **239-node Marmaris 2021 (`D1`)** forest deployment using a reusable Python input adapter.
 
+> For a full visual walkthrough with diagrams of the coordinate conversion, Marmaris map, and OMNeT++ INI loading flow, see **[Phase 2 Topology & Input Pipeline Report (PDF)](Phase2_Topology_and_Input_Pipeline_Report.pdf)**.
+
 ---
 
 ## 1. The Marmaris 2021 `D1` Deployment

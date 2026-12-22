@@ -29,6 +29,15 @@ class MeshLoRaMac : public inet::MacProtocolBase, public inet::IMacProtocol, pub
         MAC_DEAD = 3          //Node permanently shut down (fire failure or battery empty)
     };
 
+    //Visual state rendered on the parent MeshLoRaNode icon in Qtenv (GUI-only)
+    enum VisualState {
+        VIS_UNSET = -1,
+        VIS_IDLE = 0,
+        VIS_TX = 1,
+        VIS_RX = 2,
+        VIS_DEAD = 3
+    };
+
     //Parameters loaded from NED/INI
     int nodeId = -1;
     inet::MacAddress address;
@@ -43,9 +52,17 @@ class MeshLoRaMac : public inet::MacProtocolBase, public inet::IMacProtocol, pub
     double txCurrentMa = 44.0;
     double rxCurrentMa = 9.7;
     double cadIdlePowerMw = 0.15;
+    bool enableVisualStateColors = true;
+    bool enableVisualStateLabels = true;
+    bool enableTxRangeRing = true;
+    double txVisualRange = 3700.0;
+    double rxVisualHoldTime = 0.25;
 
     //Module references & runtime state
     MeshLoRaRadio *meshRadio = nullptr;
+    bool isSinkRole = false;
+    VisualState visualState = VIS_UNSET;
+    omnetpp::cMessage *rxVisualTimer = nullptr;    //GUI-only timer to clear cyan RX flash back to idle
     inet::physicallayer::IRadio::TransmissionState transmissionState =
         inet::physicallayer::IRadio::TRANSMISSION_STATE_UNDEFINED;
     inet::physicallayer::IRadio::ReceptionState receptionState =
@@ -117,6 +134,9 @@ class MeshLoRaMac : public inet::MacProtocolBase, public inet::IMacProtocol, pub
 
     //Subtracts energy from batteryJ (clamped at 0) and shuts down MAC if battery depletes.
     void consumeEnergy(double joules, bool isTx);
+
+    //Updates parent MeshLoRaNode icon, color, and short top label when visual state changes (GUI-only).
+    void updateNodeVisualState(VisualState newState);
 
   public:
     MeshLoRaMac() = default;

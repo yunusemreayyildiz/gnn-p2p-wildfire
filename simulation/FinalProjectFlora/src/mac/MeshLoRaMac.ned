@@ -25,5 +25,10 @@ simple MeshLoRaMac extends MacProtocolBase like IMacProtocol
         double txCurrentMa = default(44.0);          //TX current draw at 14 dBm (mA)
         double rxCurrentMa = default(9.7);           //Active RX current draw (mA)
         double cadIdlePowerMw = default(0.15);       //Low-power CAD idle listening baseline (mW)
+        bool enableVisualStateColors = default(true); //Dynamically color node icons by TX/RX/IDLE/DEAD state in Qtenv
+        bool enableVisualStateLabels = default(true); //Show compact TX/RX/DEAD/SINK label above nodes in Qtenv
+        bool enableTxRangeRing = default(true);       //Draw a live communication-range ring around TX nodes in Qtenv
+        double txVisualRange @unit(m) = default(3700m); //Radius of the live TX ring (matches deterministic SF9 range)
+        double rxVisualHoldTime @unit(s) = default(0.25s); //How long a decoded RX cyan flash stays visible in Qtenv
         @class(wildfire::MeshLoRaMac);
 }

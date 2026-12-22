@@ -16,7 +16,7 @@ module MeshLoRaNode
         @networkNode(); //Marks that this is a complete network device on network like (host, router, switch etc.)
         *.interfaceTableModule = default(absPath(".interfaceTable"));
         mobility.initFromDisplayString = false; //Avoids drawing node according to their display coordinates
-        @display("i=misc/node,green");
+        @display("i=misc/node,#16a34a,60;is=vs"); //Compact icon size so zoomed-out maps stay readable
     gates:
         input radioIn @directIn;
     submodules:

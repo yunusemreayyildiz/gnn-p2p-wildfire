@@ -16,5 +16,9 @@ module WildfirePathLoss extends LoRaPathLossOulu
         sigma = default(4.0);       //Shadowing std deviation in dB (0 = deterministic, >0 = random fading)
         antennaGain = default(2.0); //Combined antenna gain (in dB)
         double maxRange @unit(m) = default(15000m); //Upper-bound range reported to INET's medium cache
+        double rangeRefTxPower @unit(dBm) = default(14dBm); //Reference TX power used for communication range bound
+        double rangeRefSensitivity @unit(dBm) = default(-130dBm); //Reference SF9 RX sensitivity used for range bound
+        double shadowingRangeSigmas = default(3.0); //Shadowing headroom in sigmas when sigma > 0 (0 = deterministic range)
+        bool hideRawSignalAnimations = default(false); //False shows Qtenv's live red sendDirect lines (filtered by rangeFilter)
         @class(wildfire::WildfirePathLoss);
 }
