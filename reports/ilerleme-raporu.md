@@ -3,6 +3,79 @@
 `gnn-p2p-wildfire` ilerleme raporları, ekip ve danışman için. En yeni rapor en üstte.
 Bölümler `scripts/add_progress_report.py` ile eklenir; bu dosyayı elle düzenlemeyin.
 
+<!-- progress-report date=2026-12-24 base_sha=e1026c5 -->
+## İlerleme raporu — 2026-12-24
+
+*Denetim progress-auditor ajanı olmadan, doğrudan git, GitHub ve testlerle yapıldı.*
+
+**Dönem:** 2026-12-15 → 2026-12-24 (9 gün)
+**Kod sürümü:** `main` @ `e1026c5` · **Hafta:** takvim tarihleri girilmedi (`docs/milestones.yaml`'da `start: null`)
+**Testler:** 308 geçti, 0 başarısız (`pytest`, `main` @ `e1026c5`)
+
+### Özet
+- Ağ tarafı ilerledi. Ferit'in `simulation/omnet` dalında Faz 1 (4 düğümlü LoRa mesh testi) ve Faz 2 (239 düğümlü Marmaris topolojisi, girdi adaptörü) tamamlandı. Faz 2'nin canlı testinde 239 düğümün hepsine ulaşıldı. Ağ simülasyonu artık bizim `nodes` ve `fire_trace` tablolarımızı okuyor. Dal henüz `main`'de değil.
+- Ağ tarafının bulduğu bir hata yangın tarafında düzeltildi. Rastgele kayıp senaryosunda sink `node[0]` 43.058 s'de ölüyordu; yangın senaryosunda ise hayatta kalıyor. Bu, RQ1 karşılaştırmasını rastgele kayıp aleyhine bozacaktı. Düzeltildi (PR #21); veri seti yeniden üretilip 2026-12-21'de tekrar gönderildi.
+- Proje takvimi `docs/milestones.yaml` `main`'e girdi (PR #22). Tarihler ve sorumlular boş.
+- Yangın tarafı durduruldu: yol haritasında 14 madde tamam, açık madde yok (PR #23).
+- İki şema kararı için öneri notu yazıldı (PR #24). Notun ölçümü iki yeni riski ortaya çıkardı: tek rastgele kura yeterli değil ve bu dağıtımda ağ neredeyse hiç bölünmüyor (aşağıda).
+
+### Bu dönemde tamamlananlar
+**Yangın modeli ve veri**
+- Rastgele senaryoda sink artık yangın senaryosundaki kaderini koruyor; ölecek düğümler sensörler arasından seçiliyor. Ölen düğüm sayısı ve ölüm zamanları değişmedi. `random_rows(..., keep=...)`, `sinks()` ve 4 yeni test eklendi (PR #21, `4c188d9`).
+- Teslim veri seti `data_fire_v0_hourly_refmask_warp/` temiz `4c188d9`'dan yeniden üretildi. `nodes` ve `fire` satırları değişmedi; `random` satırlarında 239 düğümün 181'i farklı. `TESLIM.md` güncellendi ve veri seti ağ sorumlusuna gönderildi. Eski sürüm yerelde yedekli.
+- Yol haritası güncellendi: 10. satıra ikinci gönderim yazıldı, 12. satır (kalibrasyon) "ilk geçişten sonra durduruldu" olarak kapatıldı (PR #23).
+- Öneri notu `docs/proposal-t-fail-and-random-matching.md` eklendi (PR #24).
+
+**Ağ modeli (`simulation/omnet`, `main` dışında)**
+- 12-17: FLoRa tabanlı düğüm mimarisi; `main` bu dala alındı (PR #20).
+- 12-19: Faz 1. Özel MAC, radyo ve 3B yol kaybı modeliyle 4 düğümlü mesh testi.
+- 12-21: Faz 2. 239 düğümlü Marmaris topolojisi ve `prepare_scenario.py` girdi adaptörü. Canlı testte 300 s'lik simülasyon 1 s'nin altında sürdü; 239/239 düğüme ulaşıldı. Sink'e ulaşan dalga: gölgelemesiz 5/5, σ = 4 dB gölgelemeyle 4/5.
+- 12-23: Qtenv görselleştirmesi ve topoloji aracı. `prepare_scenario.py` artık dalda.
+
+**ML (`ml/toy-data-week1-7`, `main` dışında)**
+- 12-19: 1–7. haftaların oyuncak veri deneyleri, taban modeller (persistence, GBM), GNN varyantları ve `ml/README.md`. Dalın kendi README'sine göre `ml/` için test yok, 7. hafta deneyleri kısmen çalıştırıldı ve gerçek yangın verisi henüz bağlanmadı.
+
+**Altyapı**
+- Takvim dosyası `docs/milestones.yaml` (PR #22): 12 kilometre taşı; M1, M2, M3 ve M9 tamam.
+- Birleştirilmiş eski dallar yerelde ve GitHub'da silindi.
+
+### Bileşen durumu
+| Bileşen | Sorumlu rol | Durum | Kanıt |
+|---|---|---|---|
+| Yangın modeli (Marmaris yeniden oluşturma) | yangın | tamam, durduruldu | etiket `v0.1-calibrated`; yol haritası 14/14 |
+| Teslim veri seti | yangın | yeniden gönderildi (2026-12-21) | `4c188d9` sonrası üretim; gönderim git'te doğrulanamaz, kullanıcı teyidi |
+| Tahmin becerisi (hold-out) | yangın | olumsuz sonuç | `docs/fire-model-milas-holdout.md` |
+| Ağ modeli (OMNeT++) | ağ | Faz 2 tamam, dalda | `origin/simulation/omnet` @ `bff987f` (2026-12-23); `main`'de değil |
+| ML ve veri hattı | ML | oyuncak veriyle deneyler, dalda | `origin/ml/toy-data-week1-7` @ `4c8cdbc` (2026-12-19); test yok |
+| Şema kararları | ekip | öneri hazır, karar bekliyor | `docs/proposal-t-fail-and-random-matching.md`; 5 `TODO(decision)` |
+| Takvim | ekip | dosya `main`'de, tarihler boş | `docs/milestones.yaml` |
+
+### Yol haritası
+`docs/fire-model-roadmap.md`: 14 tamam · 0 devam · 0 bloke · 0 açık karar · 0 başlamadı.
+
+Bu dönemde durumu değişen maddeler:
+- 12: devam → tamam (ilk geçişten sonra durduruldu; Milas hold-out başarısız olduğu için)
+
+Kilometre taşları (`docs/milestones.yaml`): 4 tamam (M1, M2, M3, M9) · 1 devam (M5) · 7 başlamadı. Takvim kayması ölçülemiyor, çünkü tarih yok.
+
+### Riskler ve açık kararlar
+| Konu | Etkisi | Gereken |
+|---|---|---|
+| Tek rastgele kura | 30 kurada, 168. saatte sink'e ulaşan sensör payı 0,915–1,000 arasında değişiyor; teslim edilen seed 0 en iyilerden. RQ1 sonucu kuranın şansına bağlı olabilir | `failure_rep` alanıyla birden fazla kura (şema 0.2); öneri notunun 3. bölümü |
+| Ağ bu dağıtımda neredeyse hiç bölünmüyor | 1 km ızgara, 3,7 km menzil, ortalama 31 komşu: yangın 168 saat boyunca hiçbir hayatta kalan sensörü sink'ten koparmıyor. Kopma etiketleri çok seyrek, GNN için az olay | Dağıtım aralığı, TX gücü ve SF kararı; birden fazla dağıtım. Kopma tanımı ve H ile birlikte |
+| Ağ tarafı yeni veriyi kullanıyor mu, belli değil | Faz 3 eski veriyle başlarsa rastgele senaryoda sink yine ölür | Ferit'in yeni klasörle `prepare_scenario.py`'yi çalıştırıp `any_sink_fails: false` görmesi; belgenin 6. bölümünün güncellenmesi |
+| Ağ ve ML dalları `main` dışında | `validate_dataset.py` uçtan uca çalışamıyor; entegrasyon sorunları geç çıkar | Faz 2 için PR; ML tarafının gerçek Marmaris verisine bağlanması ve test eklemesi |
+| Şemada 5 açık `TODO(decision)` | Telemetri ve etiketler sabitlenemiyor | Ekip toplantısı; `t_fail_s` ve eşleştirme için öneri hazır |
+| Takvim tarihleri boş | Kayma ölçülemiyor, ara rapor (M7) planlanamıyor | `start`, `due` ve `owner` alanlarının doldurulması |
+| Model tahmin yapamıyor (önceki rapordan) | Yangın senaryoları yalnızca yeniden oluşturma | Raporlarda "yeniden oluşturma modeli" olarak sunmak |
+
+### Sonraki dönem
+1. **Ekip toplantısı: şema kararları, dağıtım yoğunluğu, takvim.** · ekip · Öneri notu üzerinden `t_fail_s` ve eşleştirme kararı; dağıtım aralığı ve menzil; `milestones.yaml` tarihleri. Bitti sayılması için: kararlar şemaya ve takvime yazılmış olacak.
+2. **Ağ tarafının yeni veriyle çalıştığının teyidi.** · ağ · `any_sink_fails: false`.
+3. **Faz 2'nin PR ile `main`'e alınması.** · ağ · `simulation/` `main`'de olacak.
+4. **ML'in gerçek Marmaris verisine bağlanması.** · ML · `ml/` testleriyle birlikte `main`'de olacak.
+5. **Kararlardan sonra yangın tarafı:** birden fazla rastgele kura (`failure_rep`) ve gerekirse yeni dağıtımlarla veri setinin yeniden üretilmesi. · yangın · şema 0.2'ye uygun teslim.
+
 <!-- progress-report date=2026-12-15 base_sha=c69288a -->
 ## İlerleme raporu — 2026-12-15
 
