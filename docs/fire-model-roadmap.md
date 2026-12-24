@@ -2,7 +2,7 @@
 
 - Owner: fire model and environment data
 - Horizon: about 4 weeks
-- Status: draft (2026-12-05); checklist updated 2026-12-07
+- Status: v0 done, fire side paused after the Milas hold-out (2026-12-15); checklist updated 2026-12-24
 - Data sources: see [`data-sources.md`](data-sources.md)
 
 ## Goal
@@ -204,6 +204,9 @@ Also:
   - Time warp (2026-12-14, `time_warp: viirs_area`): arrival times are stretched so the area growth follows the
     VIIRS cumulative area. Signed arrival bias −13.2 h → −0.5 h; node failures now spread over 0–152 h. A per-cell
     clamp to the VIIRS intervals is the next step if the remaining order errors matter.
+- Paused 2026-12-15: the Milas hold-out failed (row 14), so no further calibration on Marmaris alone. A second
+  pass needs the pine/maquis split, recalibration on two fires and a third hold-out fire, and is only worth it
+  if the model is to be presented as predictive. Until then it is a reconstruction model.
 - Hold-out: Milas 2021, before any claim of predictive skill.
   Model and metrics frozen in advance (2026-12-14): [`milas-holdout-plan.md`](milas-holdout-plan.md), tag
   `v0.1-calibrated`.
@@ -238,8 +241,8 @@ for v0 itself; it is now phase 6.
 | 7 | `fire_trace` export (fire + matched random) | 3 | done: `fire_model/export.py` + `tests/test_export.py`; Marmaris v0 written by `run_fire_model.py` |
 | 8 | Validator option A or B agreed and implemented | 4 | done: option A, `--fire-only`, merged into `main` (PR #1) |
 | 9 | `run_fire_model.py` + CI job | 4 | done: one command writes and validates the dataset; CI validates a synthetic dataset |
-| 10 | Hand over `data_fire_v0_<run>/` | 4 | done: `data_fire_v0_hourly_refmask_warp/` (hourly wind, reference mask, time warp) from clean commit `5beae8a`, with `TESLIM.md`; sent to the network owner (confirmed 2026-12-15) |
+| 10 | Hand over `data_fire_v0_<run>/` | 4 | done: `data_fire_v0_hourly_refmask_warp/` (hourly wind, reference mask, time warp) from clean commit `5beae8a`, with `TESLIM.md`; sent to the network owner (confirmed 2026-12-15). Regenerated from `4c188d9` after PR #21 (the random run no longer fails the sink; `nodes` and fire rows unchanged) and re-sent 2026-12-21 |
 | 11 | v0 validation note (IoU, arrival error, ROS check) | 5 | done: `docs/fire-model-v0-validation.md` + `scripts/evaluate_fire_model.py`; hourly wind added |
-| 12 | Calibration sweep (wind adjustment factor × fuels) | 6 | first pass done: `scripts/calibrate_fire_model.py` + `tests/test_calibrate_fire_model.py`; best: hourly wind, tree cover SH5, window MAE 2.6 h (reproduced at `7da7a2f`) |
+| 12 | Calibration sweep (wind adjustment factor × fuels) | 6 | done, stopped after the first pass (2026-12-15): `scripts/calibrate_fire_model.py` + `tests/test_calibrate_fire_model.py`; best: hourly wind, tree cover SH5, window MAE 2.6 h (reproduced at `7da7a2f`) |
 | 13 | Decide tree-cover fuel and end rule | 6 | done: fuel SH5, provisional (2026-12-07); end rule reference mask + 60 m, weather hourly (2026-12-14) |
 | 14 | Hold-out run on Milas 2021 | 6 | done: the calibration does not transfer: window MAE without k = 0 16.8 h against 4.3 h for the v0 baseline ([`fire-model-milas-holdout.md`](fire-model-milas-holdout.md), runs from `130fa99`) |
