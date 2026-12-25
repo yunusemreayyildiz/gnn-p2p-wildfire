@@ -208,6 +208,7 @@ void MeshLoRaMac::shutdownMac()
         return;
     updateIdleEnergy();
     isDead = true;
+    isSmokeDegraded = false;
     macState = MAC_DEAD;
 
     //Cancel timers and discard any pending outgoing packets
@@ -228,6 +229,21 @@ void MeshLoRaMac::shutdownMac()
     updateNodeVisualState(VIS_DEAD);
 }
 
+void MeshLoRaMac::setSmokeDegraded(bool degraded)
+{
+    Enter_Method_Silent();
+    if (isDead || isSmokeDegraded == degraded)
+        return;
+
+    isSmokeDegraded = degraded;
+    
+    //Force an immediate refresh only when sitting idle so TX/RX flashes remain visible
+    if (hasGUI() && visualState == VIS_IDLE) {
+        visualState = VIS_UNSET;
+        updateNodeVisualState(VIS_IDLE);
+    }
+}
+
 void MeshLoRaMac::updateNodeVisualState(VisualState newState)
 {
     //Skip all display-string work in headless Cmdenv or when state is unchanged
@@ -244,8 +260,14 @@ void MeshLoRaMac::updateNodeVisualState(VisualState newState)
     if (enableVisualStateColors) {
         switch (newState) {
             case VIS_IDLE:
-                ds.setTagArg("i", 1, isSinkRole ? "#7e22ce" : "#16a34a");
-                ds.setTagArg("i", 2, isSinkRole ? "70" : "60");
+                if (isSmokeDegraded) {
+                    ds.setTagArg("i", 1, "#eab308"); //Amber while experiencing S1 smoke/heat degradation
+                    ds.setTagArg("i", 2, "80");
+                }
+                else {
+                    ds.setTagArg("i", 1, isSinkRole ? "#7e22ce" : "#16a34a");
+                    ds.setTagArg("i", 2, isSinkRole ? "70" : "60");
+                }
                 break;
             case VIS_TX:
                 ds.setTagArg("i", 1, "#f97316"); //Bright orange while transmitting
@@ -285,8 +307,14 @@ void MeshLoRaMac::updateNodeVisualState(VisualState newState)
     ds.setTagArg("t", 1, "t"); //Place compact state label above icon
     switch (newState) {
         case VIS_IDLE:
-            ds.setTagArg("t", 0, isSinkRole ? "SINK" : "");
-            ds.setTagArg("t", 2, isSinkRole ? "#7e22ce" : "");
+            if (isSmokeDegraded) {
+                ds.setTagArg("t", 0, isSinkRole ? "SINK SMK" : "SMOKE");
+                ds.setTagArg("t", 2, "#b45309");
+            }
+            else {
+                ds.setTagArg("t", 0, isSinkRole ? "SINK" : "");
+                ds.setTagArg("t", 2, isSinkRole ? "#7e22ce" : "");
+            }
             break;
         case VIS_TX:
             ds.setTagArg("t", 0, isSinkRole ? "SINK TX" : "TX");

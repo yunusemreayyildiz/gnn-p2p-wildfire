@@ -61,6 +61,7 @@ class MeshLoRaMac : public inet::MacProtocolBase, public inet::IMacProtocol, pub
     //Module references & runtime state
     MeshLoRaRadio *meshRadio = nullptr;
     bool isSinkRole = false;
+    bool isSmokeDegraded = false;
     VisualState visualState = VIS_UNSET;
     omnetpp::cMessage *rxVisualTimer = nullptr;    //GUI-only timer to clear cyan RX flash back to idle
     inet::physicallayer::IRadio::TransmissionState transmissionState =
@@ -151,8 +152,9 @@ class MeshLoRaMac : public inet::MacProtocolBase, public inet::IMacProtocol, pub
     virtual void handleCanPullPacketChanged(const omnetpp::cGate *gate) override;
     virtual void handlePullPacketProcessed(inet::Packet *packet, const omnetpp::cGate *gate, bool successful) override;
 
-    //Runtime node shutdown API (called by FireController, app, or on battery depletion)
+    //Runtime node shutdown API (called by FireController, app or on battery depletion)
     void shutdownMac();
+    void setSmokeDegraded(bool degraded);
     bool isNodeDead() const { return isDead; }
 
     //Telemetry getters (called by TelemetryCollector / apps)
@@ -165,6 +167,6 @@ class MeshLoRaMac : public inet::MacProtocolBase, public inet::IMacProtocol, pub
     void resetWindowCounters();
 };
 
-} // namespace wildfire
+}
 
-#endif // WILDFIRE_MAC_MESHLORAMAC_H_
+#endif

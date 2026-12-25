@@ -205,6 +205,26 @@ void SmokeTestApp::logRxEvent(const char *eventType, int originId, int srcId, in
         << std::setprecision(4) << batt << "," << txE << "\n";
 }
 
+void SmokeTestApp::onExternalNodeFailure(const char *cause)
+{
+    Enter_Method("onExternalNodeFailure");
+    if (isDead)
+        return;
+
+    isDead = true;
+    cancelAndDelete(sendTimer);
+    sendTimer = nullptr;
+    cancelAndDelete(shutdownTimer);
+    shutdownTimer = nullptr;
+    if (meshMac != nullptr)
+        meshMac->shutdownMac();
+
+    //Log the external failure and print in the console.
+    logRxEvent("NODE_SHUTDOWN", nodeId, nodeId, -1, 0, 0.0, NAN, NAN);
+    EV_INFO << "Node " << nodeId << " failed externally (cause=" << 
+        (cause ? cause : "unknown") << ") at t=" << omnetpp::simTime() << "s\n";
+}
+
 void SmokeTestApp::finish()
 {
     cancelAndDelete(sendTimer);

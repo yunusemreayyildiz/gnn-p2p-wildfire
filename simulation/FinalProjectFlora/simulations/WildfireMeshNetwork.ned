@@ -2,6 +2,7 @@ package wildfire.simulations;
 
 import flora.LoRaPhy.LoRaMedium;
 import inet.visualizer.contract.IIntegratedVisualizer;
+import wildfire.fire.FireController;
 import wildfire.node.MeshLoRaNode;
 
 // --- Marmaris 239-Node Wildfire Mesh Network ---
@@ -29,6 +30,12 @@ network WildfireMeshNetwork
             parameters:
                 pathLoss.typename = "wildfire.phy.WildfirePathLoss"; //3D log-distance + shadowing path loss
                 @display("p=300,300");
+        }
+
+        //Dynamic wildfire / random failure coordinator (inert when fireTraceFile is empty)
+        fireController: FireController {
+            parameters:
+                @display("p=300,2100");
         }
 
         //Array of sensor/sink nodes configured by Topology_D1 in simulation/data_in/D1_topology.ini

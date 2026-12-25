@@ -6,6 +6,7 @@
 #include <utility>
 #include <omnetpp.h>
 #include "../mac/MeshLoRaMac.h"
+#include "IMeshLifecycle.h"
 
 // --- Multi-Hop P2P Smoke Test Application ---
 // * Application layer lifecycle implementation for each MeshLoRaNode in network.
@@ -14,7 +15,7 @@
 
 namespace wildfire {
 
-class SmokeTestApp : public omnetpp::cSimpleModule
+class SmokeTestApp : public omnetpp::cSimpleModule, public IMeshLifecycle
 {
   protected:
     //Node attributes
@@ -66,6 +67,10 @@ class SmokeTestApp : public omnetpp::cSimpleModule
     //Logs event into external CSV file.
     void logRxEvent(const char *eventType, int originId, int srcId, int seqId,
                     int hopCount, double latencyS, double rssiDbm, double snrDb);
+
+  public:
+    //Called by FireController when fire or random failure kills this node at runtime.
+    virtual void onExternalNodeFailure(const char *cause) override;
 };
 
 }
