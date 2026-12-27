@@ -2,6 +2,8 @@
 
 In Phase 2 we scaled our LoRa mesh to the real 239-node Marmaris 2021 (`D1`) map and prepared two failure timelines under `simulation/data_in/`: `D1_fire_trace_fire.csv` (wildfire propagation) and `D1_fire_trace_random.csv` (matched random-failure control baseline). In **Phase 3**, we connect those timelines to live OMNeT++ runtime behavior using **`FireController`**.
 
+> For a full visual walkthrough with flow diagrams, singleton vs. per-node architecture, S0/S1 timeline, and the 168-hour survival curve, see **[Phase 3 FireController Architecture & Verification Report (PDF)](Phase3_FireController_Report.pdf)**.
+
 ---
 
 ## 1. What `FireController` Does

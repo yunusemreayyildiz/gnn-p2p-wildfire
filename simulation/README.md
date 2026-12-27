@@ -6,7 +6,7 @@ This directory contains the **OMNeT++ / INET / FLoRa** multi-hop LoRa peer-to-pe
 
 ---
 
-## Current Status (Phases 1, 2 & 3 Complete)
+## Current Status (Phases 1–4 Complete)
 
 Standard FLoRa implements **LoRaWAN** (single-hop star topology where end-nodes sleep and only talk to gateways). We built and verified a custom P2P LoRa mesh stack on top of FLoRa's physical medium and INET's wireless framework so sensor nodes can:
 - Listen continuously for neighboring peers and forward packets over multiple hops.
@@ -17,6 +17,7 @@ Standard FLoRa implements **LoRaWAN** (single-hop star topology where end-nodes 
 - **Phase 1:** Verified end-to-end layer communication on the 4-node test network (`SmokeTest4Node`).
 - **Phase 2:** Built the Python input adapter (`prepare_scenario.py`) to transform the real **239-node Marmaris 2021 (`D1`)** dataset into OMNeT++ local 3D coordinates, wired `WildfireMeshNetwork.ned` + `marmaris.ini`, and verified full `239/239` reachability.
 - **Phase 3:** Added `FireController` (`src/fire/`) and `IMeshLifecycle` to drive S0 (sudden death) and S1 (gradual smoke/heat attenuation + death) from `D1_fire_trace_{fire,random}.csv`; verified exact `120/120` failures (`0.0000 s` error) across the full 168-hour horizon.
+- **Phase 4:** Implemented `BaseMeshRoutingApp` and all three routing protocols required by `schemas/schemas.yaml` — **`flooding`** (`FloodingRoutingApp`), **`tree`** (`TreeRoutingApp`), and **`heed_like`** (`HeedRoutingApp`) — benchmarked across 239 nodes (`Tree`: **68.1% PDR**, **−84% MAC TX**, **−96.5% collisions** vs. `Flooding`).
 
 ---
 
@@ -30,12 +31,15 @@ simulation/
 ├── docs/
 │   ├── Phase1_Simulation_Architecture_Report.pdf    # Full Phase 1 architecture & walkthrough report
 │   ├── Phase2_Topology_and_Input_Pipeline_Report.pdf # Full Phase 2 topology & input pipeline report
+│   ├── Phase3_FireController_Report.pdf             # Full Phase 3 FireController & S0/S1 report
 │   ├── 01_phy_mac_architecture.md                   # Brief PHY/MAC quick-reference summary
 │   ├── 02_topology_and_input_adapter.md             # Phase 2 Marmaris 239-node topology & adapter summary
-│   └── 03_fire_controller.md                        # Phase 3 FireController (S0/S1 & random baseline) doc
+│   ├── 03_fire_controller.md                        # Phase 3 FireController (S0/S1 & random baseline) summary
+│   └── 04_routing_protocols.md                      # Phase 4 flooding, tree, and heed_like benchmarks
 ├── tools/
 │   ├── build_phase1_report.py                       # Script that generates the Phase 1 PDF report
 │   ├── build_phase2_report.py                       # Script that generates the Phase 2 PDF report
+│   ├── build_phase3_report.py                       # Script that generates the Phase 3 PDF report
 │   └── prepare_scenario.py                          # Converts data/ (UTM 35N) into OMNeT++ inputs
 └── FinalProjectFlora/                               # OMNeT++ project (linked to flora & inet-4.7.0)
     ├── legacy/                                      # Archived initial 8-node sendDirect prototype
@@ -52,7 +56,7 @@ simulation/
         ├── phy/                                     # MeshLoRaRadio, MeshLoRaReceiver, WildfirePathLoss
         ├── mac/                                     # MeshLoRaMac (P2P MAC, backoff, duty cycle, energy)
         ├── node/                                    # MeshLoRaNic, MeshLoRaNode
-        ├── routing/                                 # IMeshApp, IMeshLifecycle, SmokeTestApp
+        ├── routing/                                 # IMeshApp, IMeshLifecycle, BaseMeshRoutingApp, Flooding/Tree/HEED, SmokeTestApp
         └── telemetry/                               # Reserved for Phase 5 TelemetryCollector
 ```
 
@@ -65,7 +69,7 @@ simulation/
 | **Input Adapter** | `tools/prepare_scenario.py` | Reads `data/nodes/D1.csv`, `data/fire_trace.parquet`, and `data/fire_run.json`; transforms UTM 35N → OMNeT++ 3D meters; validates static connectivity; writes `data_in/D1_*`. |
 | **Networks** | `SmokeTest4Node`, `WildfireMeshNetwork` | 4-node linear test network (Phase 1) and 239-node Marmaris `17.94 × 18.80 km` mesh network (Phase 2). |
 | **Fire Controller** | `FireController` | Reads `data_in/D1_fire_trace_{fire,random}.csv`; drives S0 sudden shutdown, S1 linear smoke attenuation, clean sink failures, and CSV audit logs. |
-| **Application / Routing** | `IMeshApp`, `IMeshLifecycle`, `SmokeTestApp` | Minimal broadcast-flooding app: generates periodic `MESH_DATA` packets, deduplicates via `seenPackets`, forwards relays, handles external shutdown via `IMeshLifecycle`, and logs CSV events. |
+| **Application / Routing** | `BaseMeshRoutingApp`, `FloodingRoutingApp`, `TreeRoutingApp`, `HeedRoutingApp`, `SmokeTestApp` | Shared all-sensor traffic, neighbor table, bounded duplicate cache, `IMeshLifecycle` shutdown, and Phase 5 telemetry getters; implements `flooding`, `tree`, and `heed_like` routing plus Phase 1 smoke test. |
 | **Node / NIC Wiring** | `MeshLoRaNode`, `MeshLoRaNic` | Compound node combining `InterfaceTable`, `StationaryMobility`, `LoRaNic` (`DropTailQueue` + `MeshLoRaMac` + `MeshLoRaRadio`), and swappable `app`. |
 | **MAC Layer** | `MeshLoRaMac` | Always-listening P2P MAC: deterministic `nodeIdToMac()` addressing, `LoRaMacFrame`/`LoRaTag` encapsulation, CSMA/CAD backoff, 1% EU868 duty cycle, CAD + TX/RX battery tracking, and `shutdownMac()`. |
 | **PHY Layer (Node)** | `MeshLoRaRadio`, `MeshLoRaReceiver` | NED-configured LoRa PHY parameters, crash-free `shutdownRadio()`, and safe collision handling (`meshCollision` signal) without FLoRa's LoRaWAN MAC cast. |
@@ -120,6 +124,14 @@ cd simulations
   -n ../src:.:../../../../flora/src:../../../../inet-4.7.0/src
 ../FinalProjectFlora -u Cmdenv -f marmaris.ini -c MarmarisRandomS0 \
   -n ../src:.:../../../../flora/src:../../../../inet-4.7.0/src
+
+# Phase 4: 239-node multi-protocol benchmarks (3 hours, all 238 sensors active)
+../FinalProjectFlora -u Cmdenv -f marmaris.ini -c MarmarisFloodingFireS0 \
+  -n ../src:.:../../../../flora/src:../../../../inet-4.7.0/src
+../FinalProjectFlora -u Cmdenv -f marmaris.ini -c MarmarisTreeFireS0 \
+  -n ../src:.:../../../../flora/src:../../../../inet-4.7.0/src
+../FinalProjectFlora -u Cmdenv -f marmaris.ini -c MarmarisHeedFireS0 \
+  -n ../src:.:../../../../flora/src:../../../../inet-4.7.0/src
 ```
 
 ### Outputs Produced
@@ -133,13 +145,14 @@ Running the configs above writes to `simulation/FinalProjectFlora/simulations/re
 
 - **[Phase 1 Simulation Architecture & Component Report (PDF)](docs/Phase1_Simulation_Architecture_Report.pdf)** — Full beginner-friendly report covering OMNeT++ lifecycle, layered tree architecture, top-down TX and bottom-up RX walkthroughs, visual diagrams, and test results.
 - **[Phase 2 Topology & Input Pipeline Report (PDF)](docs/Phase2_Topology_and_Input_Pipeline_Report.pdf)** — Full visual report explaining UTM → OMNeT++ 3D conversion, the real 239-node Marmaris map, how OMNeT++ loads generated INI configs, and connectivity results.
+- **[Phase 3 FireController Architecture & Verification Report (PDF)](docs/Phase3_FireController_Report.pdf)** — Full visual report covering singleton vs. per-node architecture, step-by-step `FireController` flow, cross-module hooks (`IMeshLifecycle`, `WildfirePathLoss`, `MeshLoRaMac`), S0 vs. S1 smoke ramps, and 168-hour verification.
 - **[PHY & MAC Quick Reference](docs/01_phy_mac_architecture.md)** — Brief scannable reference of PHY/MAC classes, defaults, and formulas.
 - **[Phase 2 Topology & Input Adapter Summary](docs/02_topology_and_input_adapter.md)** — Concise reference of `prepare_scenario.py`, generated `data_in/` files, and live connectivity results.
 - **[Phase 3 FireController Documentation](docs/03_fire_controller.md)** — S0/S1 failure scheduling, `IMeshLifecycle`, `fire` vs. `random` results, and full 168-hour verification.
+- **[Phase 4 Routing Protocols Documentation](docs/04_routing_protocols.md)** — `BaseMeshRoutingApp`, `flooding` / `tree` / `heed_like` designs, Phase 5 telemetry getters, and 239-node comparison benchmarks.
 
 ---
 
 ## Planned for Later Phases
 
-- **Routing Protocols (Phase 4):** Implement `flooding`, `tree`, and `heed_like` behind `IMeshApp` + `IMeshLifecycle`, replacing `SmokeTestApp` for real multi-protocol experiments.
 - **Telemetry & Batch Runs (Phases 5–6):** Add `TelemetryCollector` (default `window_s = 300s`, configurable to `60s`) separating genuine local drops from ambient out-of-range chatter, exporting Parquet validated by `scripts/validate_dataset.py --strict`, and automating the scenario grid.
