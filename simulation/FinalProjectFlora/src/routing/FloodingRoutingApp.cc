@@ -46,8 +46,38 @@ void FloodingRoutingApp::sendBeacon(){
     beaconsSent++;
 }
 
+void FloodingRoutingApp::updateHopGradient(){
+    if (isSink()){
+        return;
+    }
+
+    pruneStaleNeighbors();
+    int oldHop = hopToSink;
+    int bestHop = -1;
+
+    for (const auto& kv : neighbors) {
+        const NeighborInfo& nb = kv.second;
+        if (nb.hopToSink < 0){
+            continue;
+        }
+        int candHop = nb.hopToSink + 1;
+        if (bestHop < 0 || candHop < bestHop){
+            bestHop = candHop;
+        }
+    }
+
+    hopToSink = bestHop;
+    //Fast initial propagation so hop_to_sink populates before data starts
+    if (hopToSink >= 0 && (oldHop < 0 || hopToSink < oldHop)){
+        scheduleNextBeacon(uniform(1.0, 6.0));
+    }
+}
+
 bool FloodingRoutingApp::handleProtocolTimer(omnetpp::cMessage *msg){
     if (msg == beaconTimer) {
+        if (!isSink()){
+            updateHopGradient();
+        }
         if (hopToSink >= 0) {
             sendBeacon();
             double next = std::max(10.0, beaconInterval + uniform(-beaconJitter, beaconJitter));
@@ -63,6 +93,7 @@ void FloodingRoutingApp::sendOriginatedData(){
         return;
     }
 
+    updateHopGradient();
     seqCounter++;
     markDataSeen(nodeId, seqCounter);
     pktsOriginated++;
@@ -81,13 +112,8 @@ void FloodingRoutingApp::handleProtocolPacket(inet::Packet *pkt, const MeshPacke
     updateNeighbor(srcId, senderHop, rssiDbm, snrDb);
 
     if (msgType == MESH_BEACON) {
-        if (!isSink() && senderHop >= 0) {
-            int candidateHop = senderHop + 1;
-            if (hopToSink < 0 || candidateHop < hopToSink) {
-                hopToSink = candidateHop;
-                //Fast initial propagation so hop_to_sink populates before data starts
-                scheduleNextBeacon(uniform(1.0, 6.0));
-            }
+        if (!isSink()){
+            updateHopGradient();
         }
         return;
     }
@@ -110,8 +136,15 @@ void FloodingRoutingApp::handleProtocolPacket(inet::Packet *pkt, const MeshPacke
         return;
     }
 
+    //Track TTL-expired drops explicitly
+    if (nextTtl <= 0) {
+        pktsNoRouteDrop++;
+        windowFwdNoRouteDrop++;
+        return;
+    }
+
     //Controlled probabilistic rebroadcast bounded by TTL
-    if (nextTtl > 0 && uniform(0.0, 1.0) <= rebroadcastProb) {
+    if (uniform(0.0, 1.0) <= rebroadcastProb) {
         pktsForwarded++;
         windowPktsFwd++;
         sendMeshPacket("MeshFwd", MESH_DATA, originId, -1, -1, seqId, nextHopCount, nextTtl, hdr->getCreationTime(), hopToSink);

@@ -85,11 +85,14 @@ class MeshLoRaMac : public inet::MacProtocolBase, public inet::IMacProtocol, pub
     omnetpp::simtime_t lastEnergyUpdate = SIMTIME_ZERO;
 
     //Window & cumulative packet counters (for telemetry & end-of-run scalars)
+    bool currentTxIsFwd = false;
     long windowPktsTx = 0;
     long windowPktsRx = 0;
+    long windowPktsFwd = 0;
     long windowPktsDrop = 0;
     long totalPktsTx = 0;
     long totalPktsRx = 0;
+    long totalPktsFwd = 0;
     long totalPktsDrop = 0;
 
   protected:
@@ -163,6 +166,7 @@ class MeshLoRaMac : public inet::MacProtocolBase, public inet::IMacProtocol, pub
     int getQueueLen() const;
     long getPktsTxWindow() const { return windowPktsTx; }
     long getPktsRxWindow() const { return windowPktsRx; }
+    long getPktsFwdWindow() const { return windowPktsFwd; }
     long getPktsDropWindow() const { return windowPktsDrop; }
     void resetWindowCounters();
 };

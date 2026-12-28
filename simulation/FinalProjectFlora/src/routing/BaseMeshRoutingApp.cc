@@ -164,6 +164,7 @@ void BaseMeshRoutingApp::updateNeighbor(int neighborId, int hopToSink, double rs
     if (updateCH)
         info.isCH = isCH;
     info.lastHeard = omnetpp::simTime();
+    windowNeighborsHeard.insert(neighborId);
 }
 
 void BaseMeshRoutingApp::pruneStaleNeighbors(){
@@ -236,6 +237,19 @@ void BaseMeshRoutingApp::recordSinkDelivery(int originId, int srcId, int seqId, 
     windowLatencySumS += latencyS;
     windowLatencyCount++;
 
+    //Attribute delivery back to the originating sensor for causal per-node PDR & latency telemetry
+    if (originId >= 0 && originId != nodeId) {
+        if (omnetpp::cModule *host = getParentModule()) {
+            if (omnetpp::cModule *net = host->getParentModule()) {
+                if (omnetpp::cModule *origHost = net->getSubmodule("node", originId)) {
+                    if (auto *origApp = dynamic_cast<BaseMeshRoutingApp *>(origHost->getSubmodule("app"))){
+                        origApp->recordOriginDelivered(latencyS);
+                    }
+                }
+            }
+        }
+    }
+
     if (sharedDeliveryStream.is_open()) {
         sharedDeliveryStream << std::fixed << std::setprecision(3) << omnetpp::simTime().dbl() << "," << getProtocolName() << ","
                              << nodeId << "," << originId << "," << srcId << "," << seqId << "," << hopCount << ","
@@ -253,6 +267,8 @@ void BaseMeshRoutingApp::performShutdown(const char *cause){
     dataTimer = nullptr;
     cancelAndDelete(shutdownTimer);
     shutdownTimer = nullptr;
+    neighbors.clear();
+    windowNeighborsHeard.clear();
     onProtocolShutdown();
     if (meshMac != nullptr){
         meshMac->shutdownMac();
@@ -283,10 +299,30 @@ double BaseMeshRoutingApp::getWindowLatencyMeanS() const {
     return (windowLatencyCount > 0) ? (windowLatencySumS / windowLatencyCount) : NAN;
 }
 
+double BaseMeshRoutingApp::getWindowOriginLatencyMeanS() const {
+    return (windowOriginLatencyCount > 0) ? (windowOriginLatencySumS / windowOriginLatencyCount) : NAN;
+}
+
+void BaseMeshRoutingApp::recordOriginDelivered(double latencyS) {
+    Enter_Method_Silent();
+    if (isDead){
+        return;
+    }
+    windowOriginDelivered++;
+    windowOriginLatencySumS += latencyS;
+    windowOriginLatencyCount++;
+}
+
 void BaseMeshRoutingApp::resetWindowStats(){
+    windowNeighborsHeard.clear();
     windowPktsOriginated = 0;
     windowPktsFwd = 0;
     windowPktsDelivered = 0;
+    windowOriginNoRouteDrop = 0;
+    windowFwdNoRouteDrop = 0;
+    windowOriginDelivered = 0;
+    windowOriginLatencySumS = 0.0;
+    windowOriginLatencyCount = 0;
     windowRssiSumDbm = 0.0;
     windowRssiCount = 0;
     windowSnrSumDb = 0.0;

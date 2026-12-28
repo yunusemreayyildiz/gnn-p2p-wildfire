@@ -2,6 +2,8 @@
 
 In Phases 1–3 we built the custom P2P LoRa PHY/MAC stack, scaled it to the real **239-node Marmaris 2021 (`D1`)** deployment, and added `FireController` to drive dynamic wildfire and random node failures (`S0` and `S1`). In **Phase 4**, we replace the single-source `SmokeTestApp` with **all-sensor periodic traffic** and the **three routing protocols** required by `schemas/schemas.yaml`.
 
+> For a full visual walkthrough with mini-forest scenario diagrams for all three algorithms, pros/cons, benchmark charts, and component integration schemas, see **[Phase 4 Multi-Hop Routing Protocols Report (PDF)](Phase4_Routing_Protocols_Report.pdf)**.
+
 ---
 
 ## 1. Shared Foundation: `BaseMeshRoutingApp`

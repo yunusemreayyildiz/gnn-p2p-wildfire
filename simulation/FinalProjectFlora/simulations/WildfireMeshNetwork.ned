@@ -4,6 +4,7 @@ import flora.LoRaPhy.LoRaMedium;
 import inet.visualizer.contract.IIntegratedVisualizer;
 import wildfire.fire.FireController;
 import wildfire.node.MeshLoRaNode;
+import wildfire.telemetry.TelemetryCollector;
 
 // --- Marmaris 239-Node Wildfire Mesh Network ---
 // * Full-scale P2P LoRa sensor network built from the Marmaris 2021 D1 deployment.
@@ -36,6 +37,12 @@ network WildfireMeshNetwork
         fireController: FireController {
             parameters:
                 @display("p=300,2100");
+        }
+
+        //Periodic internal network telemetry sampler (inert when outputFile is empty)
+        telemetryCollector: TelemetryCollector {
+            parameters:
+                @display("p=300,3000");
         }
 
         //Array of sensor/sink nodes configured by Topology_D1 in simulation/data_in/D1_topology.ini

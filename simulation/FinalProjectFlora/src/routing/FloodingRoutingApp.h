@@ -30,6 +30,7 @@ class FloodingRoutingApp : public BaseMeshRoutingApp
 
     void sendBeacon();
     void scheduleNextBeacon(double delayS);
+    void updateHopGradient();
 
   public:
     FloodingRoutingApp() = default;

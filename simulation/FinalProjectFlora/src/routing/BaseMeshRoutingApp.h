@@ -69,9 +69,15 @@ class BaseMeshRoutingApp : public omnetpp::cSimpleModule, public IMeshLifecycle
     long pktsNoRouteDrop = 0;
 
     //Windowed telemetry accumulators (for TelemetryCollector)
+    std::set<int> windowNeighborsHeard;
     long windowPktsOriginated = 0;
     long windowPktsFwd = 0;
     long windowPktsDelivered = 0;
+    long windowOriginNoRouteDrop = 0;
+    long windowFwdNoRouteDrop = 0;
+    long windowOriginDelivered = 0;
+    double windowOriginLatencySumS = 0.0;
+    long windowOriginLatencyCount = 0;
     double windowRssiSumDbm = 0.0;
     long windowRssiCount = 0;
     double windowSnrSumDb = 0.0;
@@ -122,15 +128,22 @@ class BaseMeshRoutingApp : public omnetpp::cSimpleModule, public IMeshLifecycle
 
     //Uniform TelemetryCollector getters
     virtual const char *getProtocolName() const { return "base"; }
+    bool isSinkRole() const { return isSink(); }
     virtual int getParentId() const { return -1; }
     virtual int getHopToSink() const { return isSink() ? 0 : -1; }
     int getActiveNeighborCount();
+    int getWindowNeighborCount() const { return static_cast<int>(windowNeighborsHeard.size()); }
     double getWindowRssiMeanDbm() const;
     double getWindowSnrMeanDb() const;
     double getWindowLatencyMeanS() const;
+    double getWindowOriginLatencyMeanS() const;
     long getWindowPktsOriginated() const { return windowPktsOriginated; }
     long getWindowPktsFwd() const { return windowPktsFwd; }
     long getWindowPktsDelivered() const { return windowPktsDelivered; }
+    long getWindowOriginNoRouteDrop() const { return windowOriginNoRouteDrop; }
+    long getWindowPktsNoRouteDrop() const { return windowOriginNoRouteDrop + windowFwdNoRouteDrop; }
+    long getWindowOriginDelivered() const { return windowOriginDelivered; }
+    void recordOriginDelivered(double latencyS);
     void resetWindowStats();
 };
 

@@ -142,6 +142,7 @@ void TreeRoutingApp::sendOriginatedData(){
     recomputeParent();
     if (parentId < 0) {
         pktsNoRouteDrop++;
+        windowOriginNoRouteDrop++;
         return;
     }
 
@@ -194,6 +195,7 @@ void TreeRoutingApp::handleProtocolPacket(inet::Packet *pkt, const MeshPacket *h
 
     if (nextTtl <= 0 || parentId < 0 || parentId == srcId) {
         pktsNoRouteDrop++;
+        windowFwdNoRouteDrop++;
         return;
     }
 

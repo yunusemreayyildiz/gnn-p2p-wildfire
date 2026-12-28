@@ -288,6 +288,7 @@ void HeedRoutingApp::sendOriginatedData(){
 
     if (nextHop < 0) {
         pktsNoRouteDrop++;
+        windowOriginNoRouteDrop++;
         return;
     }
 
@@ -368,6 +369,7 @@ void HeedRoutingApp::handleProtocolPacket(inet::Packet *pkt, const MeshPacket *h
     int nextHop = selectChNextHop();
     if (nextTtl <= 0 || nextHop < 0 || nextHop == srcId) {
         pktsNoRouteDrop++;
+        windowFwdNoRouteDrop++;
         return;
     }
 

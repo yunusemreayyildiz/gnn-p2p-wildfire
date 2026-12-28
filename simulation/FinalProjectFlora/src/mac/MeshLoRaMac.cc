@@ -75,6 +75,9 @@ void MeshLoRaMac::initialize(int stage)
         backoffAttempts = 0;
         sequenceNumber = 0;
         nextAllowedTxTime = SIMTIME_ZERO;
+        currentTxIsFwd = false;
+        windowPktsFwd = 0;
+        totalPktsFwd = 0;
     }
 
     inet::MacProtocolBase::initialize(stage);
@@ -137,6 +140,7 @@ void MeshLoRaMac::finish()
     updateIdleEnergy();
     recordScalar("totalPktsTx", totalPktsTx);
     recordScalar("totalPktsRx", totalPktsRx);
+    recordScalar("totalPktsFwd", totalPktsFwd);
     recordScalar("totalPktsDrop", totalPktsDrop);
     recordScalar("totalTxEnergyJ", totalTxEnergyJ);
     recordScalar("finalBatteryJ", batteryJ);
@@ -198,6 +202,7 @@ void MeshLoRaMac::resetWindowCounters()
     txEnergyWindowJ = 0.0;
     windowPktsTx = 0;
     windowPktsRx = 0;
+    windowPktsFwd = 0;
     windowPktsDrop = 0;
 }
 
@@ -217,6 +222,7 @@ void MeshLoRaMac::shutdownMac()
     if (rxVisualTimer && rxVisualTimer->isScheduled())
         cancelEvent(rxVisualTimer);
     deleteCurrentTxFrame();
+    currentTxIsFwd = false;
     clearQueue();
 
     //Power off radio and mark interface DOWN in InterfaceTable
@@ -397,6 +403,8 @@ inet::Packet *MeshLoRaMac::encapsulateFrame(inet::Packet *pkt)
 {
     pkt->addTagIfAbsent<inet::PacketProtocolTag>()->setProtocol(&inet::Protocol::apskPhy);
     const auto& meshHdr = pkt->peekAtFront<MeshPacket>();
+    //Track whether this outgoing frame is a forwarded data packet so pkts_fwd <= pkts_tx holds strictly
+    currentTxIsFwd = (meshHdr->getMsgType() == MESH_DATA && meshHdr->getOriginNodeId() != nodeId);
     //Map nextHopId (-1 for broadcast, or specific neighbor ID) to MAC address
     inet::MacAddress destMac = nodeIdToMac(meshHdr->getNextHopId());
 
@@ -436,6 +444,7 @@ void MeshLoRaMac::handleSelfMessage(omnetpp::cMessage *msg)
     if (msg == backoffTimer) {
         if (isDead || currentTxFrame == nullptr) {
             deleteCurrentTxFrame();
+            currentTxIsFwd = false;
             if (!isDead)
                 macState = MAC_IDLE;
             return;
@@ -451,6 +460,7 @@ void MeshLoRaMac::handleSelfMessage(omnetpp::cMessage *msg)
             windowPktsDrop++;
             totalPktsDrop++;
             deleteCurrentTxFrame();
+            currentTxIsFwd = false;
             macState = MAC_IDLE;
             if (canDequeuePacket())
                 processNextFromQueue();
@@ -566,6 +576,11 @@ void MeshLoRaMac::receiveSignal(omnetpp::cComponent *source, omnetpp::simsignal_
                 nextAllowedTxTime = omnetpp::simTime() + toa * (1.0 / dutyCycle - 1.0);
             windowPktsTx++;
             totalPktsTx++;
+            if (currentTxIsFwd) {
+                windowPktsFwd++;
+                totalPktsFwd++;
+            }
+            currentTxIsFwd = false;
             deleteCurrentTxFrame();
             if (!isDead) {
                 macState = MAC_IDLE;
