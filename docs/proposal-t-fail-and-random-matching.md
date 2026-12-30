@@ -64,14 +64,16 @@ değiştirmez.
 Ölçüm: sink'e hâlâ ulaşabilen hayatta kalan sensörlerin payı. Statik grafik, 3B mesafe ≤ 3.701 m (Ferit'in SF9
 menzili); atlama sınırı ve görev döngüsü hesaba katılmadı.
 
-| Saat | Yangın | Rastgele seed 0 | Rastgele, 30 kura ortalaması | Rastgele, en kötü kura |
-|---|---|---|---|---|
-| 24 | 1,000 | 1,000 | 1,000 | 0,987 |
-| 48 | 1,000 | 1,000 | 0,998 | 0,951 |
-| 168 | 1,000 | 1,000 | 0,992 | 0,915 |
+| Saat | Yangın | Rastgele seed 0 | Rastgele, 30 kura ortalaması | Rastgele, en kötü kura | 1,000 veren kura |
+|---|---|---|---|---|---|
+| 24 | 1,000 | 1,000 | 1,000 | 0,987 | 29 / 30 |
+| 48 | 1,000 | 1,000 | 0,998 | 0,951 | 28 / 30 |
+| 168 | 1,000 | 1,000 | 0,992 | 0,915 | 25 / 30 |
 
-Teslim edilen seed 0 tesadüfen en iyi kuralardan biri. Başka bir seed seçilseydi aynı soruya farklı cevap
-çıkabilirdi. Sonuç kuranın şansına bağlı olmamalı.
+Kuraların çoğunda ağ bölünmüyor. Teslim edilen seed 0 da bu çoğunluktan: tesadüfen iyi bir kura değil, tipik bir
+kura. Ama 168. saatte 5 kurada bazı hayatta kalan sensörler sink'ten kopuyor, en kötü kurada %8,5'i. Tek bir kura bu
+durumu gösterebilir de kaçırabilir de; başka bir seed seçilseydi aynı soruya farklı cevap çıkabilirdi. Sonuç kuranın
+şansına bağlı olmamalı.
 
 **Öneri:** `fire_trace` ve `scenario_manifest` tablolarına bir `failure_rep` alanı (int16; yangın satırlarında
 0, rastgele satırlarda 0…N−1) eklensin ve birincil anahtara girsin. N = 20 ile başlanabilir. Bu bir şema sürümü
